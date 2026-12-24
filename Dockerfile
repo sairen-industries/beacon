@@ -4,7 +4,7 @@
 # Only `ui/` is copied in. The UI build's metric view check (panels.test.ts)
 # reads the committed ui/src/generated/metrics.json, which the Rust test
 # metric_ids_are_current keeps current, so this stage needs no Rust source.
-FROM node:22-bookworm-slim AS ui
+FROM node:26-bookworm-slim AS ui
 WORKDIR /repo
 COPY ui/package.json ui/package-lock.json* ui/
 RUN cd ui && npm ci --no-audit --no-fund
