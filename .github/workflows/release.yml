@@ -1,0 +1,112 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    name: build ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: linux/amd64
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            arch: arm64
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set short commit
+        run: echo "SHORT_SHA=${GITHUB_SHA::12}" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push per-architecture digest
+        id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          outputs: type=image,name=ghcr.io/sairen-industries/beacon,push-by-digest=true,name-canonical=true,push=true
+          build-args: |
+            BEACON_COMMIT=${{ env.SHORT_SHA }}
+            BEACON_VERSION=${{ github.ref_name }}
+          cache-from: type=gha,scope=${{ matrix.platform }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.platform }}
+
+      - name: Export digest
+        run: |
+          mkdir -p /tmp/digests
+          digest="${{ steps.build.outputs.digest }}"
+          touch "/tmp/digests/${digest#sha256:}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: digest-${{ matrix.arch }}
+          path: /tmp/digests/*
+          retention-days: 1
+
+  merge:
+    name: publish multi-arch tags
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: /tmp/digests
+          pattern: digest-*
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create multi-arch manifest tags
+        run: |
+          set -euo pipefail
+          short="${GITHUB_SHA::12}"
+          tags=()
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            major_minor="${version%.*}"
+            tags+=("ghcr.io/sairen-industries/beacon:${GITHUB_REF_NAME}")
+            if [[ "${GITHUB_REF_NAME}" != *-* ]]; then
+              tags+=(
+                "ghcr.io/sairen-industries/beacon:${major_minor}"
+                "ghcr.io/sairen-industries/beacon:latest"
+              )
+            fi
+            tags+=("ghcr.io/sairen-industries/beacon:sha-${short}")
+          else
+            tags+=("ghcr.io/sairen-industries/beacon:sha-${short}")
+          fi
+          args=()
+          for tag in "${tags[@]}"; do
+            args+=("--tag" "$tag")
+          done
+          refs=()
+          for file in /tmp/digests/*; do
+            refs+=("ghcr.io/sairen-industries/beacon@sha256:$(basename "$file")")
+          done
+          docker buildx imagetools create "${args[@]}" "${refs[@]}"

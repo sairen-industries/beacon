@@ -1,0 +1,22 @@
+# Runs beacon-docker-facts once; beacon-docker-facts.timer starts it every
+# 30 s. As root, since reading `docker events` and `docker inspect` needs
+# the Docker socket. It writes only the .prom file in TEXTFILE_DIR and its
+# state under /var/lib/beacon-docker-facts. See README.md beside it.
+[Unit]
+Description=Write Docker container facts for BEACON (node_exporter textfile)
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+# TEXTFILE_DIR and CONTAINERS, for example:
+#   TEXTFILE_DIR=/var/lib/node_exporter/textfile_collector
+#   CONTAINERS=--container media --container app02
+EnvironmentFile=/etc/default/beacon-docker-facts
+ExecStart=/usr/bin/python3 -I /usr/local/bin/beacon-docker-facts.py --textfile-dir ${TEXTFILE_DIR} $CONTAINERS
+StateDirectory=beacon-docker-facts
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=read-only
+TimeoutStartSec=60

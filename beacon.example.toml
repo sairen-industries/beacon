@@ -1,0 +1,275 @@
+# BEACON configuration. Copy to /etc/beacon/beacon.toml and edit.
+#
+# The API/GUI bind address is not configured here: set the BEACON_API_TOKEN
+# environment variable to bind 0.0.0.0:8080 and require that token on every
+# /api/* request, or leave it unset to bind 127.0.0.1:8080 (reachable only
+# through an SSH tunnel or `docker exec`). Set BEACON_LISTEN (or --listen) to
+# choose another address, e.g. 127.0.0.1:9000; a non-loopback address without
+# a token is refused. See docs/web-interface.md.
+#
+# An empty BEACON_API_TOKEN counts as unset. Wrong tokens are backed off per
+# client address: after ten different wrong ones within a minute, every token
+# from that address is refused for a minute. See docs/web-interface.md.
+
+[store]
+path = "/var/lib/beacon/beacon.db"
+# How long to keep probe history and signals before an hourly background task
+# prunes them. Defaults to "90d" when omitted. At least "1d": a shorter value,
+# "0s" included, is refused at start.
+retention = "90d"
+
+# Fallbacks for any value a target omits.
+[defaults]
+# `interval` has no effect: each metric runs on its own `interval` under
+# [target.settings.<plugin-id>.<metric-id>], or that metric's default
+# (docs/configuration.md, "The target-wide `interval` has no effect").
+timeout            = "10s"
+failure_threshold  = 3
+recovery_threshold = 2
+degraded_threshold = 2
+# A Down alarm within this long of the target's last delivered Down alarm or
+# recovery waits it out (flap damping). It is also the longest gap between
+# retries of an alert nobody accepted.
+alert_cooldown     = "15m"
+# Remind while a target stays down: after a Down alert is delivered, send a
+# reminder each time this long passes, until it recovers. Off when omitted.
+# A [[target]] may set its own; "0s" there switches reminders off for it.
+# remind_every     = "4h"
+
+[[target]]
+name = "example-api"
+url  = "https://api.example.com/health"
+
+# Per-metric settings live under [target.settings.<plugin-id>.<metric-id>],
+# never as top-level [[target]] or [defaults] keys -- connect_timeout,
+# degraded_above and expect_status moved here when uptime/tls became
+# separate metrics, and a top-level [[target]] or [defaults] key with any of
+# those three names is silently ignored (into_targets warns on it, but the
+# config still loads with that setting having no effect). See
+# docs/configuration.md for the full list of settings each metric reads.
+[target.settings.web-vitals.uptime]
+connect_timeout = "5s"
+degraded_above  = "2s"
+# Follow one redirect and judge the page it leads to. Set this when the URL
+# redirects, e.g. https://example.com/ answering 301 to https://www.example.com/,
+# which is otherwise Down (a 301 is not a 2xx). To check instead that the
+# redirect itself stays in place, set expect_status = 301 and leave
+# redirects unfollowed, follow_redirects = 0 (see docs/configuration.md,
+# "Redirects").
+follow_redirects = 1
+
+# Page performance: DNS, connect, TLS, first byte and transfer, from a fresh
+# connection. With no budget set it only measures (always Up when the site
+# responds). perf owns slowness verdicts: setting ttfb_budget here as well as
+# uptime's degraded_above above alerts twice for one slow response.
+# [target.settings.web-vitals.perf]
+# interval         = "60s"
+# ttfb_budget      = "800ms"   # Degraded when time to first byte is over this
+# ttfb_down        = "5s"      # Down when time to first byte is over this
+# follow_redirects = 1         # headers follows this too
+
+# Security headers, judged on perf's fetch (no request of its own while perf
+# runs at least as often as headers, as it does by default). `required` is one comma-separated string; the default is all six:
+# hsts, csp, nosniff, referrer_policy, frame_options, secure_cookies.
+# [target.settings.web-vitals.headers]
+# interval   = "1h"
+# required   = "hsts,csp,nosniff"
+# down_below = 50              # Down when the score (0-100) is below this
+
+# DNS, through the container's resolver configuration. Only for a target
+# named by host name. `expected_addresses` is one comma-separated string; any
+# resolved address outside it is Down.
+# [target.settings.web-vitals.dns]
+# interval           = "5m"
+# expected_addresses = "192.0.2.10, 2001:db8::10"
+# degraded_above     = "200ms"  # Degraded when a lookup takes longer
+
+# Page content, judged on perf's fetch like headers (no request of its own
+# while perf runs at least as often as content, as it does by default).
+# Opt-in: it runs only once `expect` or `forbid` names a phrase. Each is one
+# comma-separated string, so a phrase cannot contain a comma; phrases are
+# trimmed and matched case-insensitively against the HTML as the server sends
+# it (write `&amp;` where the HTML has it; text drawn by JavaScript is not
+# seen). A missing `expect` phrase or a present `forbid` phrase is Down. An
+# error status or no response is skipped here: uptime reports it.
+# [target.settings.web-vitals.content]
+# interval = "60s"
+# expect   = "Add to basket, Checkout"
+# forbid   = "Fatal error, Database connection failed"
+
+# Domain registration expiry, read from the registry over RDAP. On by
+# default for every target named by a host name with at least two labels,
+# with no block needed, except a private name such as `nas.home` or
+# `printer.local`, which needs `domain` set to be checked. BEACON finds the registered name by asking the
+# registry for the host name, then dropping its leftmost label until one
+# answers; set `domain` when that walk cannot find it. A TLD with no RDAP
+# service, or a registry that publishes no expiry date, is "not checked"
+# and never alerts.
+# [target.settings.web-vitals.domain_expiry]
+# interval      = "24h"
+# warn_days     = 30             # Degraded at or below this many days left
+# critical_days = 7              # Down at or below this many days left
+# domain        = "example.co.uk"
+
+# A host target: a machine with no web page to check, such as a database,
+# a mail server or a router. Set `host` (a DNS name, an IPv4 address, or an
+# IPv6 address bare or in brackets) instead of `url`, never both. `port`
+# (1-65535) is optional and goes on its own line: `host = "db.internal:5432"`
+# is refused, as is a scheme or a path in `host`. The network plugin checks
+# it with `ping` always and `port` when a port is set; no web-vitals metric
+# runs on a host target. Two services on one machine are two targets. See
+# docs/network.md.
+# [[target]]
+# name = "orders-db"
+# host = "db.internal"
+# port = 5432
+
+# TCP connect to the port: Up when it accepts a connection, which is closed
+# at once with nothing sent. Only for a host target with a port.
+# [target.settings.network.port]
+# interval       = "30s"
+# degraded_above = "500ms"      # Degraded when connecting takes longer (unset by default)
+
+# ICMP echo over an unprivileged datagram socket: no reply at all is Down.
+# Needs net.ipv4.ping_group_range to include BEACON's group on Linux
+# (docs/network.md, "ICMP without privileges"); where it does not, ping is
+# "not measured", never Down.
+# [target.settings.network.ping]
+# interval          = "30s"
+# count             = 5         # echo requests per check, 200 ms apart, 1-20
+# loss_degraded_pct = 40        # Degraded at or over this % unanswered, 1-100
+# degraded_above    = "200ms"   # Degraded when the average round trip is longer (unset by default)
+
+# Host resources: CPU, memory, disk space (with a fill forecast), disk busy
+# time, named services and HTTP traffic, read from a Prometheus exporter the
+# host already runs -- node_exporter (port 9100) on Linux or macOS, or
+# windows_exporter (port 9182) on Windows. BEACON installs no agent of its
+# own. Nothing here runs until [target.settings.host.exporter] sets `url`:
+# that is the opt-in. The blocks can sit under any host target, such as
+# orders-db above, or under one of their own as here. The url carries no
+# username or password (exporter authentication is not supported), so keep
+# the exporter's port reachable from BEACON only. See docs/host.md.
+# [[target]]
+# name = "db-server"
+# host = "db.internal"
+
+# Owns the scrape: Down when the exporter does not answer or its reply is
+# not Prometheus text, and the other host checks are then "skipped", so one
+# cause pages once. Write the full URL, scheme and /metrics included.
+# [target.settings.host.exporter]
+# url            = "http://db.internal:9100/metrics"   # windows_exporter: http://<host>:9182/metrics
+# interval       = "30s"
+# degraded_above = "2s"          # Degraded when a scrape takes longer (unset by default)
+
+# CPU busy and memory in use, in percent. Down only when down_above is set.
+# [target.settings.host.cpu]
+# degraded_above = 90            # Degraded at or over this % busy, 1-100
+# down_above     = 98            # Down at or over this % busy (unset by default)
+# [target.settings.host.memory]
+# degraded_above = 90            # Degraded at or over this % used, 1-100
+
+# Services that must be running, comma-separated. On Linux this reads
+# node_exporter's systemd collector, which is off until node_exporter is
+# started with --collector.systemd; `nginx` means nginx.service. Windows
+# service names match in any case.
+# [target.settings.host.service]
+# names = "postgresql, nginx"
+
+# Disk space, every real disk unless `mounts` names some. The thresholds
+# and fill_warning shown are the defaults; `mounts` is unset by default.
+# fill_warning makes a mount Degraded when free space is shrinking
+# fast enough to run out within it, forecast from the last 60 minutes of
+# scrapes; "0s" turns the forecast off.
+# [target.settings.host.disk_space]
+# degraded_above = 85            # Degraded at or over this % full on any mount
+# down_above     = 95            # Down at or over this % full on any mount
+# fill_warning   = "24h"
+# mounts         = "/, /var"     # only these (Windows: "C:, D:"); every disk when unset
+
+# Disk busy time, in percent of the busiest disk. node_exporter on macOS
+# reports none, so there this check is always "skipped".
+# [target.settings.host.disk_io]
+# degraded_above = 90
+
+# HTTP request and 5xx rates from an app's own metrics URL (or nginx's
+# exporter). Its own opt-in: it runs once `url` is set, exporter or not.
+# The defaults suit a promhttp app; for OpenTelemetry set counter =
+# "http_server_request_duration_seconds_count" and status_label =
+# "http_response_status_code"; for nginx-prometheus-exporter (port 9113)
+# set counter = "nginx_http_requests_total", which gives the rate only.
+# [target.settings.host.traffic]
+# url                = "http://db.internal:8080/metrics"
+# counter            = "http_requests_total"
+# status_label       = "code"
+# error_degraded_pct = 5         # Degraded at or over this % of requests failing with 5xx
+# error_down_pct     = 50        # Down at or over this %
+# min_requests       = 20        # fewer requests between two scrapes: rate only, no verdict
+
+# A heartbeat target: a job BEACON cannot reach, such as a nightly backup or
+# a cron job, that calls BEACON instead. Each time it runs it requests
+# /ping/<token>, or /ping/<token>/fail when it fails, and the heartbeat
+# plugin's `checkin` metric turns those check-ins into Up and Down. Set
+# `heartbeat` instead of `url` or `host`, never beside them, and no `port`.
+# The token is the secret in the job's ping URL: 22-64 characters of A-Z,
+# a-z, 0-9, - and _, and no two targets may share one. The GUI mints a
+# random token when you add a heartbeat target there, and the target's page
+# shows its ping URL to copy; to write one by hand,
+# `openssl rand -base64 16 | tr '+/' '-_' | tr -d '='` prints 22 characters.
+# See docs/heartbeats.md.
+# [[target]]
+# name      = "nightly-backup"
+# heartbeat = "<22+ characters of A-Z a-z 0-9 - _>"
+
+# Down once no check-in has arrived for period + grace, or when the job's
+# latest check-in was a /fail. Durations as elsewhere ("30s", "1h", "1d").
+# [target.settings.heartbeat.checkin]
+# period   = "1d"               # how often the job runs (more than zero)
+# grace    = "1h"               # how late a check-in may be (may be "0s")
+# interval = "30s"              # how often BEACON looks at the check-ins
+
+# What stands behind a target, for the cause verifier: when an
+# availability check (uptime, port, ping, service) goes Down, BEACON reads
+# these to tell a crash from a clean stop. Optional: a target without it is
+# monitored as before and every incident's cause is "unknown". Unknown keys
+# are refused. Goes under the [[target]] it describes. See
+# docs/cause-verifier.md.
+# The target's edit form sets it too: Advanced, "What stands behind it".
+# [target.scope]
+# guest      = "pve1/ct/102"        # Proxmox guest, <node>/<ct|vm>/<vmid>; needs [evidence.proxmox]
+# exporter   = "db-server"         # the NAME of the host target whose exporter reports units and containers
+# units      = ["media.service"] # systemd units there (node_exporter --collector.systemd)
+# containers = ["media"]         # Docker containers there (contrib/docker-facts)
+
+# Where Proxmox is, for `guest` scopes. Read-only: create a PVEAuditor
+# token on pve (docs/cause-verifier.md) and set it as the environment
+# variable BEACON_PROXMOX_TOKEN=user@realm!tokenid=secret, never here.
+# Without both this table and the token, Proxmox evidence is off.
+# [evidence.proxmox]
+# url     = "https://pve.example.com:8006"
+# ca_file = "/etc/beacon/pve-root-ca.pem"  # copy of pve's /etc/pve/pve-root-ca.pem; the only CA trusted
+# timeout = "4s"                           # default; keep it under the 5 s diagnosis deadline
+
+# [[notifier.webhook]]
+# url = "https://hooks.example.com/beacon"
+# Also send follow-ups ("kind": "follow_up"): one per incident group, after
+# the Down alert, saying why it went down and, for a clean stop, asking
+# "Planned?". Off by default, because a receiver that does not know the
+# kind may treat it as a new alert. [notifier.email] takes it too.
+# follow_ups = true
+# A reminder (remind_every, above) arrives as "kind": "reminder" and needs
+# no switch here.
+
+# Email alerts: one plain-text message per alert, to every address in `to`.
+# At most one [notifier.email]; it can sit alongside webhooks or replace them.
+# Once saved, send a test alert from the Settings screen: BEACON's own tests
+# never exercise "starttls" or "tls", only a real provider does
+# (docs/alerting.md, "Email").
+# [notifier.email]
+# host     = "smtp.example.com"
+# security = "starttls"              # "starttls" (default), "tls" or "none"
+# port     = 587                     # default: 587 starttls, 465 tls, 25 none
+# username = "beacon@example.com"
+# password = "..."                   # better: BEACON__NOTIFIER__EMAIL__PASSWORD
+# from     = "BEACON <beacon@example.com>"
+# to       = ["ops@example.com", "oncall@example.com"]
+# follow_ups = true                  # also email follow-ups (off by default)

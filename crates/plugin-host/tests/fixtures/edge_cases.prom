@@ -1,0 +1,20 @@
+# fixture: Not one exporter: the corners of text format 0.0.4 that real exporters
+# fixture: do emit, plus exactly two malformed lines the parser must skip and count.
+# HELP edge_escaped Label values with every escape: backslash, quote, newline.
+# TYPE edge_escaped gauge
+edge_escaped{path="C:\\Program Files\\App",quote="say \"hi\"",text="line one\nline two"} 1
+# A trailing comma inside the braces is allowed.
+edge_trailing_comma{mode="idle",} 2
+# HELP edge_special Values that are not finite.
+# TYPE edge_special gauge
+edge_special{kind="nan"} NaN
+edge_special{kind="pos"} +Inf
+edge_special{kind="neg"} -Inf
+# A sample with a millisecond timestamp, which the parser ignores.
+edge_timestamped{job="batch"} 42 1790310245123
+
+# The blank line above and this comment are not samples.
+# The next two lines are malformed: an unclosed brace, then a missing value.
+edge_unclosed{mode="idle" 3
+edge_no_value{mode="idle"}
+edge_after_errors 5

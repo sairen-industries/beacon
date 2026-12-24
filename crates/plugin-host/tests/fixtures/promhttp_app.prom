@@ -1,0 +1,39 @@
+# fixture: A Go app instrumented with client_golang v1.24.1's promhttp.InstrumentHandlerCounter
+# fixture: (labels code and method), plus the default Go and process collectors.
+# fixture: 5xx: 500 and 503 series; promhttp_metric_handler_requests_total is noise.
+# HELP go_gc_duration_seconds A summary of the wall-time pause (stop-the-world) duration in garbage collection cycles.
+# TYPE go_gc_duration_seconds summary
+go_gc_duration_seconds{quantile="0"} 2.8e-05
+go_gc_duration_seconds{quantile="0.25"} 4.1e-05
+go_gc_duration_seconds{quantile="0.5"} 5.3e-05
+go_gc_duration_seconds{quantile="0.75"} 7.9e-05
+go_gc_duration_seconds{quantile="1"} 0.000412
+go_gc_duration_seconds_sum 0.021593
+go_gc_duration_seconds_count 312
+# HELP go_goroutines Number of goroutines that currently exist.
+# TYPE go_goroutines gauge
+go_goroutines 23
+# HELP go_info Information about the Go environment.
+# TYPE go_info gauge
+go_info{version="go1.24.1"} 1
+# HELP go_memstats_alloc_bytes Number of bytes allocated in heap and currently in use. Equals to /memory/classes/heap/objects:bytes.
+# TYPE go_memstats_alloc_bytes gauge
+go_memstats_alloc_bytes 4.194304e+06
+# HELP http_requests_total Total HTTP requests by status code and method.
+# TYPE http_requests_total counter
+http_requests_total{code="200",method="get"} 18234
+http_requests_total{code="200",method="post"} 1523
+http_requests_total{code="404",method="get"} 311
+http_requests_total{code="500",method="post"} 42
+http_requests_total{code="503",method="get"} 17
+# HELP process_cpu_seconds_total Total user and system CPU time spent in seconds.
+# TYPE process_cpu_seconds_total counter
+process_cpu_seconds_total 132.57
+# HELP process_resident_memory_bytes Resident memory size in bytes.
+# TYPE process_resident_memory_bytes gauge
+process_resident_memory_bytes 3.5807232e+07
+# HELP promhttp_metric_handler_requests_total Total number of scrapes by HTTP status code.
+# TYPE promhttp_metric_handler_requests_total counter
+promhttp_metric_handler_requests_total{code="200"} 2881
+promhttp_metric_handler_requests_total{code="500"} 0
+promhttp_metric_handler_requests_total{code="503"} 0

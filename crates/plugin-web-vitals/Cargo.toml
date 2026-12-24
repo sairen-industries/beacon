@@ -1,0 +1,48 @@
+[package]
+name = "beacon-plugin-web-vitals"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "BEACON web vitals plugin: uptime, TLS, headers, performance, DNS, page content and domain registration expiry"
+
+[dependencies]
+beacon-core.workspace = true
+async-trait.workspace = true
+tokio = { workspace = true, features = ["net", "io-util"] }
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+chrono.workspace = true
+url.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+humantime-serde.workspace = true
+reqwest.workspace = true
+rustls.workspace = true
+tokio-rustls.workspace = true
+rustls-platform-verifier.workspace = true
+x509-parser.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+http.workspace = true
+bytes.workspace = true
+http-body-util.workspace = true
+hickory-resolver.workspace = true
+
+[features]
+# Exposes `test_server`, a loopback HTTP server for tests. Never shipped.
+test-util = []
+
+[dev-dependencies]
+# `test-util` pulls in `beacon_core::testing::sample_target`, used by the
+# probe-key regression test to build a target without duplicating its
+# defaults here.
+beacon-core = { path = "../core", features = ["test-util"] }
+beacon-plugin-web-vitals = { path = ".", features = ["test-util"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

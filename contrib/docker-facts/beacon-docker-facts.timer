@@ -1,0 +1,12 @@
+# Starts beacon-docker-facts.service every 30 s, so BEACON's Docker facts
+# are at most one period plus one scrape old.
+[Unit]
+Description=Write Docker container facts for BEACON every 30 s
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=30s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

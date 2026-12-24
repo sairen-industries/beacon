@@ -1,0 +1,36 @@
+[package]
+name = "beacon-plugin-host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "BEACON host plugin: CPU, memory, disk, services and traffic from standard Prometheus exporters"
+
+[dependencies]
+beacon-core.workspace = true
+async-trait.workspace = true
+chrono.workspace = true
+serde.workspace = true
+toml.workspace = true
+url.workspace = true
+humantime.workspace = true
+humantime-serde.workspace = true
+reqwest.workspace = true
+tokio = { workspace = true, features = ["net", "io-util", "sync", "time", "macros", "rt"] }
+tracing.workspace = true
+
+[features]
+# Exposes `test_server`, a loopback HTTP server for tests. Never shipped.
+test-util = []
+
+[dev-dependencies]
+# `test-util` gates `beacon_core::testing::sample_target`, which the tests
+# build their targets from rather than repeating its defaults here.
+beacon-core = { workspace = true, features = ["test-util"] }
+beacon-plugin-host = { path = ".", features = ["test-util"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

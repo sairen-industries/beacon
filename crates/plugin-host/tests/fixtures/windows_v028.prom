@@ -1,0 +1,75 @@
+# fixture: windows_exporter v0.28.3 on Windows Server 2019 (2 cores), collectors cpu, cs,
+# fixture: logical_disk, memory and service, trimmed. Memory: 2 GiB available of 8 GiB; the
+# fixture: total is windows_cs_physical_memory_bytes (before the v0.29 renames).
+# fixture: Volumes: C: 64 GiB free of 256, D: 900 of 1024; _Total and HarddiskVolume1 are excluded.
+# HELP windows_cpu_time_total Time that processor spent in different modes (dpc, idle, interrupt, privileged, user)
+# TYPE windows_cpu_time_total counter
+windows_cpu_time_total{core="0,0",mode="dpc"} 123.45
+windows_cpu_time_total{core="0,0",mode="idle"} 654321.09
+windows_cpu_time_total{core="0,0",mode="interrupt"} 98.76
+windows_cpu_time_total{core="0,0",mode="privileged"} 12345.67
+windows_cpu_time_total{core="0,0",mode="user"} 23456.78
+windows_cpu_time_total{core="0,1",mode="dpc"} 111.22
+windows_cpu_time_total{core="0,1",mode="idle"} 655432.1
+windows_cpu_time_total{core="0,1",mode="interrupt"} 87.65
+windows_cpu_time_total{core="0,1",mode="privileged"} 11234.56
+windows_cpu_time_total{core="0,1",mode="user"} 22345.67
+# HELP windows_cs_logical_processors ComputerSystem.NumberOfLogicalProcessors
+# TYPE windows_cs_logical_processors gauge
+windows_cs_logical_processors 2
+# HELP windows_cs_physical_memory_bytes ComputerSystem.TotalPhysicalMemory
+# TYPE windows_cs_physical_memory_bytes gauge
+windows_cs_physical_memory_bytes 8.589934592e+09
+# HELP windows_exporter_build_info A metric with a constant '1' value labeled by version, revision, branch, goversion from which windows_exporter was built, and the goos and goarch for the build.
+# TYPE windows_exporter_build_info gauge
+windows_exporter_build_info{branch="HEAD",goarch="amd64",goos="windows",goversion="go1.24.4",revision="5a3c1f0e9b8d7c6a5f4e3d2c1b0a9f8e7d6c5b4a",tags="unknown",version="0.28.3"} 1
+# HELP windows_exporter_collector_success windows_exporter: Whether the collector was successful.
+# TYPE windows_exporter_collector_success gauge
+windows_exporter_collector_success{collector="cpu"} 1
+windows_exporter_collector_success{collector="logical_disk"} 1
+windows_exporter_collector_success{collector="memory"} 1
+windows_exporter_collector_success{collector="service"} 1
+# HELP windows_logical_disk_free_bytes Free space in bytes, updates every 10-15 min (LogicalDisk.PercentFreeSpace)
+# TYPE windows_logical_disk_free_bytes gauge
+windows_logical_disk_free_bytes{volume="C:"} 6.8719476736e+10
+windows_logical_disk_free_bytes{volume="D:"} 9.663676416e+11
+windows_logical_disk_free_bytes{volume="HarddiskVolume1"} 1.048576e+07
+windows_logical_disk_free_bytes{volume="_Total"} 1.035097604096e+12
+# HELP windows_logical_disk_idle_seconds_total Seconds that the disk was idle (LogicalDisk.PercentIdleTime)
+# TYPE windows_logical_disk_idle_seconds_total counter
+windows_logical_disk_idle_seconds_total{volume="C:"} 812345.67
+windows_logical_disk_idle_seconds_total{volume="D:"} 823456.12
+windows_logical_disk_idle_seconds_total{volume="HarddiskVolume1"} 830000.5
+windows_logical_disk_idle_seconds_total{volume="_Total"} 2.46580229e+06
+# HELP windows_logical_disk_size_bytes Total space in bytes, updates every 10-15 min (LogicalDisk.PercentFreeSpace_Base)
+# TYPE windows_logical_disk_size_bytes gauge
+windows_logical_disk_size_bytes{volume="C:"} 2.74877906944e+11
+windows_logical_disk_size_bytes{volume="D:"} 1.099511627776e+12
+windows_logical_disk_size_bytes{volume="HarddiskVolume1"} 5.2953088e+08
+windows_logical_disk_size_bytes{volume="_Total"} 1.3749190656e+12
+# HELP windows_memory_available_bytes The amount of physical memory immediately available for allocation to a process or for system use. It is equal to the sum of memory assigned to the standby (cached), free and zero page lists
+# TYPE windows_memory_available_bytes gauge
+windows_memory_available_bytes 2.147483648e+09
+# HELP windows_service_info A metric with a constant '1' value labeled with service information
+# TYPE windows_service_info gauge
+windows_service_info{display_name="postgresql-x64-16 - PostgreSQL Server 16",name="postgresql",path_name="\"C:\\Program Files\\PostgreSQL\\16\\bin\\pg_ctl.exe\" runservice -N \"postgresql\"",run_as="NT AUTHORITY\\NetworkService"} 1
+windows_service_info{display_name="Print Spooler",name="Spooler",path_name="C:\\Windows\\System32\\spoolsv.exe",run_as="LocalSystem"} 1
+# HELP windows_service_state The state of the service (State)
+# TYPE windows_service_state gauge
+windows_service_state{name="postgresql",state="continue pending"} 0
+windows_service_state{name="postgresql",state="pause pending"} 0
+windows_service_state{name="postgresql",state="paused"} 0
+windows_service_state{name="postgresql",state="running"} 1
+windows_service_state{name="postgresql",state="start pending"} 0
+windows_service_state{name="postgresql",state="stop pending"} 0
+windows_service_state{name="postgresql",state="stopped"} 0
+windows_service_state{name="Spooler",state="continue pending"} 0
+windows_service_state{name="Spooler",state="pause pending"} 0
+windows_service_state{name="Spooler",state="paused"} 0
+windows_service_state{name="Spooler",state="running"} 0
+windows_service_state{name="Spooler",state="start pending"} 0
+windows_service_state{name="Spooler",state="stop pending"} 0
+windows_service_state{name="Spooler",state="stopped"} 1
+# HELP windows_system_system_up_time System boot time (WMI source: PerfOS_System.SystemUpTime)
+# TYPE windows_system_system_up_time gauge
+windows_system_system_up_time 1.7903102455e+09

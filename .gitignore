@@ -1,0 +1,13 @@
+/target
+.DS_Store
+ui/node_modules
+
+# Local development runtime state
+beacon-local/
+/config/
+docker-compose.yml
+.claude/settings.local.json
+*.db*
+
+# Isolated worktrees for plan execution
+.worktrees/

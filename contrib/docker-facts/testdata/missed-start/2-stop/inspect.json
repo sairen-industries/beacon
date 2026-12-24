@@ -1,0 +1,34 @@
+[
+    {
+        "Id": "3f9c1e7b2a4d6c8e0f1a3b5c7d9e1f2a4b6c8d0e2f4a6b8c0d2e4f6a8b0c2d4e",
+        "Created": "2026-10-20T09:14:02.118274551Z",
+        "Path": "/init",
+        "Args": [],
+        "State": {
+            "Status": "exited",
+            "Running": false,
+            "Paused": false,
+            "Restarting": false,
+            "OOMKilled": false,
+            "Dead": false,
+            "Pid": 0,
+            "ExitCode": 143,
+            "Error": "",
+            "StartedAt": "2026-11-03T06:56:40.300118842Z",
+            "FinishedAt": "2026-11-03T07:12:50.957314206Z"
+        },
+        "Image": "sha256:9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b",
+        "Name": "/media",
+        "RestartCount": 0,
+        "Driver": "overlay2",
+        "Config": {
+            "Hostname": "media",
+            "Image": "ghcr.io/blakeblackshear/media:stable",
+            "Labels": {
+                "com.docker.compose.project": "media",
+                "com.docker.compose.service": "media"
+            },
+            "StopSignal": "SIGTERM"
+        }
+    }
+]

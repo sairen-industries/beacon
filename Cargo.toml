@@ -1,0 +1,80 @@
+[workspace]
+members = ["crates/core", "crates/beacon", "crates/plugin-web-vitals", "crates/plugin-network", "crates/plugin-heartbeat", "crates/plugin-host", "crates/source-proxmox", "docs/plugin-template"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.97"
+license = "Apache-2.0"
+repository = "https://github.com/sairen-industries/beacon"
+homepage = "https://sairen.co.uk/beacon/"
+readme = "README.md"
+authors = ["SAIREN LTD"]
+keywords = ["monitoring", "uptime", "self-hosted", "observability", "rust"]
+categories = ["command-line-utilities", "web-programming::http-server"]
+
+[workspace.dependencies]
+tokio = { version = "1.53", features = ["rt-multi-thread", "macros", "time", "signal", "sync"] }
+tokio-util = "0.7"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
+rusqlite = { version = "0.40", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1.1"
+toml_edit = "0.25"
+humantime-serde = "1.1"
+humantime = "2"
+chrono = { version = "0.4", features = ["serde"] }
+url = { version = "2.5", features = ["serde"] }
+thiserror = "2.0"
+anyhow = "1.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+async-trait = "0.1"
+clap = { version = "4", features = ["derive", "env"] }
+axum = "0.8"
+tower-http = { version = "0.7", features = ["trace", "compression-gzip", "set-header"] }
+rust-embed = "8"
+mime_guess = "2"
+tempfile = "3"
+tower = "0.5"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http = "1"
+bytes = "1"
+rustls = "0.23"
+tokio-rustls = "0.26"
+rustls-platform-verifier = "0.7"
+x509-parser = "0.18"
+socket2 = { version = "0.6", features = ["all"] }
+hickory-resolver = { version = "0.26", default-features = false, features = ["tokio", "system-config"] }
+ts-rs = "12"
+getrandom = "0.4"
+base64 = "0.22"
+sha2 = "0.11"
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "rustls-platform-verifier", "aws-lc-rs", "hostname"] }
+beacon-core = { path = "crates/core" }
+beacon-plugin-web-vitals = { path = "crates/plugin-web-vitals" }
+beacon-plugin-network = { path = "crates/plugin-network" }
+beacon-plugin-heartbeat = { path = "crates/plugin-heartbeat" }
+beacon-plugin-host = { path = "crates/plugin-host" }
+beacon-source-proxmox = { path = "crates/source-proxmox" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+correctness = { level = "deny", priority = 1 }
+suspicious = { level = "deny", priority = 1 }
+unwrap_used = "deny"
+expect_used = "warn"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true

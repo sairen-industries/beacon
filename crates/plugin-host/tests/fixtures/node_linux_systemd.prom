@@ -1,0 +1,94 @@
+# fixture: node_exporter v1.12.1 on Linux started with --collector.systemd: node_linux.prom
+# fixture: plus node_systemd_unit_state. ssh.service is active, postgresql.service failed,
+# fixture: nginx.service activating; each unit carries all five state series.
+# HELP go_goroutines Number of goroutines that currently exist.
+# TYPE go_goroutines gauge
+go_goroutines 9
+# HELP node_boot_time_seconds Node boot time, in unixtime.
+# TYPE node_boot_time_seconds gauge
+node_boot_time_seconds 1.790310245e+09
+# HELP node_cpu_seconds_total Seconds the CPUs spent in each mode.
+# TYPE node_cpu_seconds_total counter
+node_cpu_seconds_total{cpu="0",mode="idle"} 81234.56
+node_cpu_seconds_total{cpu="0",mode="iowait"} 1203.18
+node_cpu_seconds_total{cpu="0",mode="irq"} 0
+node_cpu_seconds_total{cpu="0",mode="nice"} 12.43
+node_cpu_seconds_total{cpu="0",mode="softirq"} 310.77
+node_cpu_seconds_total{cpu="0",mode="steal"} 45.02
+node_cpu_seconds_total{cpu="0",mode="system"} 3021.64
+node_cpu_seconds_total{cpu="0",mode="user"} 9876.31
+node_cpu_seconds_total{cpu="1",mode="idle"} 80987.12
+node_cpu_seconds_total{cpu="1",mode="iowait"} 1187.9
+node_cpu_seconds_total{cpu="1",mode="irq"} 0
+node_cpu_seconds_total{cpu="1",mode="nice"} 10.08
+node_cpu_seconds_total{cpu="1",mode="softirq"} 288.4
+node_cpu_seconds_total{cpu="1",mode="steal"} 44.87
+node_cpu_seconds_total{cpu="1",mode="system"} 3102.55
+node_cpu_seconds_total{cpu="1",mode="user"} 10123.7
+# HELP node_disk_io_time_seconds_total Total seconds spent doing I/Os.
+# TYPE node_disk_io_time_seconds_total counter
+node_disk_io_time_seconds_total{device="nvme0n1"} 5678.912
+node_disk_io_time_seconds_total{device="sda"} 1234.567
+# HELP node_disk_read_bytes_total The total number of bytes read successfully.
+# TYPE node_disk_read_bytes_total counter
+node_disk_read_bytes_total{device="nvme0n1"} 9.8765432832e+10
+node_disk_read_bytes_total{device="sda"} 1.2345678848e+10
+# HELP node_exporter_build_info A metric with a constant '1' value labeled by version, revision, branch, goversion from which node_exporter was built, and the goos and goarch for the build.
+# TYPE node_exporter_build_info gauge
+node_exporter_build_info{branch="HEAD",goarch="amd64",goos="linux",goversion="go1.25.1",revision="0d3bb4e1c5c5d4f7b2a7e3b6a4c0b1f2e3d4c5b6",tags="unknown",version="1.12.1"} 1
+# HELP node_filesystem_avail_bytes Filesystem space available to non-root users in bytes.
+# TYPE node_filesystem_avail_bytes gauge
+node_filesystem_avail_bytes{device="/dev/sda1",device_error="",fstype="ext4",mountpoint="/"} 2.147483648e+10
+node_filesystem_avail_bytes{device="/dev/sda15",device_error="",fstype="vfat",mountpoint="/boot/efi"} 5.24288e+06
+node_filesystem_avail_bytes{device="/dev/sda2",device_error="",fstype="ext4",mountpoint="/var"} 1.2884901888e+10
+node_filesystem_avail_bytes{device="tmpfs",device_error="",fstype="tmpfs",mountpoint="/run"} 8.37812224e+08
+# HELP node_filesystem_free_bytes Filesystem free space in bytes.
+# TYPE node_filesystem_free_bytes gauge
+node_filesystem_free_bytes{device="/dev/sda1",device_error="",fstype="ext4",mountpoint="/"} 2.415919104e+10
+node_filesystem_free_bytes{device="/dev/sda15",device_error="",fstype="vfat",mountpoint="/boot/efi"} 5.24288e+06
+node_filesystem_free_bytes{device="/dev/sda2",device_error="",fstype="ext4",mountpoint="/var"} 1.8253611008e+10
+node_filesystem_free_bytes{device="tmpfs",device_error="",fstype="tmpfs",mountpoint="/run"} 8.37812224e+08
+# HELP node_filesystem_readonly Filesystem read-only status.
+# TYPE node_filesystem_readonly gauge
+node_filesystem_readonly{device="/dev/sda1",device_error="",fstype="ext4",mountpoint="/"} 0
+node_filesystem_readonly{device="/dev/sda15",device_error="",fstype="vfat",mountpoint="/boot/efi"} 1
+node_filesystem_readonly{device="/dev/sda2",device_error="",fstype="ext4",mountpoint="/var"} 0
+node_filesystem_readonly{device="tmpfs",device_error="",fstype="tmpfs",mountpoint="/run"} 0
+# HELP node_filesystem_size_bytes Filesystem size in bytes.
+# TYPE node_filesystem_size_bytes gauge
+node_filesystem_size_bytes{device="/dev/sda1",device_error="",fstype="ext4",mountpoint="/"} 5.36870912e+10
+node_filesystem_size_bytes{device="/dev/sda15",device_error="",fstype="vfat",mountpoint="/boot/efi"} 1.33169152e+08
+node_filesystem_size_bytes{device="/dev/sda2",device_error="",fstype="ext4",mountpoint="/var"} 1.073741824e+11
+node_filesystem_size_bytes{device="tmpfs",device_error="",fstype="tmpfs",mountpoint="/run"} 8.388608e+08
+# HELP node_load1 1m load average.
+# TYPE node_load1 gauge
+node_load1 0.42
+# HELP node_memory_Cached_bytes Memory information field Cached_bytes.
+# TYPE node_memory_Cached_bytes gauge
+node_memory_Cached_bytes 1.288490188e+09
+# HELP node_memory_MemAvailable_bytes Memory information field MemAvailable_bytes.
+# TYPE node_memory_MemAvailable_bytes gauge
+node_memory_MemAvailable_bytes 2.147483648e+09
+# HELP node_memory_MemFree_bytes Memory information field MemFree_bytes.
+# TYPE node_memory_MemFree_bytes gauge
+node_memory_MemFree_bytes 5.36870912e+08
+# HELP node_memory_MemTotal_bytes Memory information field MemTotal_bytes.
+# TYPE node_memory_MemTotal_bytes gauge
+node_memory_MemTotal_bytes 8.589934592e+09
+# HELP node_systemd_unit_state Systemd unit
+# TYPE node_systemd_unit_state gauge
+node_systemd_unit_state{name="nginx.service",state="activating",type="forking"} 1
+node_systemd_unit_state{name="nginx.service",state="active",type="forking"} 0
+node_systemd_unit_state{name="nginx.service",state="deactivating",type="forking"} 0
+node_systemd_unit_state{name="nginx.service",state="failed",type="forking"} 0
+node_systemd_unit_state{name="nginx.service",state="inactive",type="forking"} 0
+node_systemd_unit_state{name="postgresql.service",state="activating",type="oneshot"} 0
+node_systemd_unit_state{name="postgresql.service",state="active",type="oneshot"} 0
+node_systemd_unit_state{name="postgresql.service",state="deactivating",type="oneshot"} 0
+node_systemd_unit_state{name="postgresql.service",state="failed",type="oneshot"} 1
+node_systemd_unit_state{name="postgresql.service",state="inactive",type="oneshot"} 0
+node_systemd_unit_state{name="ssh.service",state="activating",type="notify"} 0
+node_systemd_unit_state{name="ssh.service",state="active",type="notify"} 1
+node_systemd_unit_state{name="ssh.service",state="deactivating",type="notify"} 0
+node_systemd_unit_state{name="ssh.service",state="failed",type="notify"} 0
+node_systemd_unit_state{name="ssh.service",state="inactive",type="notify"} 0
