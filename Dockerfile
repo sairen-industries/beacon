@@ -19,7 +19,7 @@ RUN cd ui && npm run build
 # runtime one. `rust:1.97-slim` is a moving tag that follows Debian's current
 # release, so it is pinned to bookworm here to match cc-debian12. If you bump
 # one side, bump the other.
-FROM rust:1.97-slim-bookworm AS chef
+FROM rust:1.100-slim-bookworm AS chef
 RUN apt-get update \
     && apt-get install -y --no-install-recommends cmake \
     && rm -rf /var/lib/apt/lists/*
