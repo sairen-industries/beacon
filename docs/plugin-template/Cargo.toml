@@ -1,0 +1,30 @@
+[package]
+name = "beacon-plugin-template"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Copyable skeleton plugin: copy this directory to crates/plugin-<name>/ to start a new one"
+
+[dependencies]
+beacon-core.workspace = true
+async-trait.workspace = true
+tokio.workspace = true
+serde.workspace = true
+toml.workspace = true
+chrono.workspace = true
+tracing.workspace = true
+humantime-serde.workspace = true
+
+[dev-dependencies]
+# `test-util` gates `beacon_core::testing` (FakeStore, sample_target,
+# ScriptedMetric) -- see crates/core/Cargo.toml for why it is feature-gated
+# rather than always compiled in.
+beacon-core = { workspace = true, features = ["test-util"] }
+tempfile.workspace = true
+tokio-util.workspace = true
+
+[lints]
+workspace = true

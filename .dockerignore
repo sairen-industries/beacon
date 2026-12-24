@@ -1,0 +1,14 @@
+/target
+.git
+.DS_Store
+# docs/plugin-template is a workspace member (see root Cargo.toml) and must
+# reach the build context, or `cargo chef prepare`/`cargo build` fail with a
+# missing workspace member. Everything else under docs/ is excluded as before.
+docs/*
+!docs/plugin-template
+ui/node_modules
+ui/dist
+# Slice worktrees (each with its own target/) and local runtime state must
+# not reach the build context: cargo chef would scan the worktrees' manifests.
+.worktrees
+beacon-local

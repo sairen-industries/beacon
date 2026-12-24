@@ -1,0 +1,314 @@
+[
+  {
+    "metric": "uptime",
+    "plugin": "web-vitals",
+    "samples": [
+      {
+        "label": "Response time",
+        "name": "latency_ms",
+        "unit": "ms"
+      }
+    ]
+  },
+  {
+    "metric": "tls",
+    "plugin": "web-vitals",
+    "samples": [
+      {
+        "label": "Certificate expires in",
+        "name": "days_remaining",
+        "unit": "days"
+      }
+    ]
+  },
+  {
+    "metric": "perf",
+    "plugin": "web-vitals",
+    "samples": [
+      {
+        "label": "First byte",
+        "name": "ttfb_ms",
+        "unit": "ms"
+      },
+      {
+        "label": "DNS",
+        "name": "dns_ms",
+        "unit": "ms"
+      },
+      {
+        "label": "Connect",
+        "name": "connect_ms",
+        "unit": "ms"
+      },
+      {
+        "label": "TLS",
+        "name": "tls_ms",
+        "unit": "ms"
+      },
+      {
+        "label": "Transfer",
+        "name": "transfer_ms",
+        "unit": "ms"
+      },
+      {
+        "label": "Total",
+        "name": "total_ms",
+        "unit": "ms"
+      },
+      {
+        "label": "Page size",
+        "name": "bytes",
+        "unit": "bytes"
+      },
+      {
+        "label": "Redirects",
+        "name": "redirects",
+        "unit": "count"
+      }
+    ]
+  },
+  {
+    "metric": "headers",
+    "plugin": "web-vitals",
+    "samples": [
+      {
+        "label": "Strict-Transport-Security",
+        "name": "hsts",
+        "unit": "check"
+      },
+      {
+        "label": "Content-Security-Policy",
+        "name": "csp",
+        "unit": "check"
+      },
+      {
+        "label": "X-Content-Type-Options",
+        "name": "nosniff",
+        "unit": "check"
+      },
+      {
+        "label": "Referrer-Policy",
+        "name": "referrer_policy",
+        "unit": "check"
+      },
+      {
+        "label": "X-Frame-Options",
+        "name": "frame_options",
+        "unit": "check"
+      },
+      {
+        "label": "Secure cookies",
+        "name": "secure_cookies",
+        "unit": "check"
+      },
+      {
+        "label": "Score",
+        "name": "score",
+        "unit": "percent"
+      }
+    ]
+  },
+  {
+    "metric": "dns",
+    "plugin": "web-vitals",
+    "samples": [
+      {
+        "label": "Lookup time",
+        "name": "resolve_ms",
+        "unit": "ms"
+      },
+      {
+        "label": "TTL",
+        "name": "ttl_s",
+        "unit": "seconds"
+      },
+      {
+        "label": "Addresses",
+        "name": "address_count",
+        "unit": "count"
+      }
+    ]
+  },
+  {
+    "metric": "content",
+    "plugin": "web-vitals",
+    "samples": [
+      {
+        "label": "Content check",
+        "name": "matched",
+        "unit": "check"
+      },
+      {
+        "label": "Page size",
+        "name": "bytes",
+        "unit": "bytes"
+      }
+    ]
+  },
+  {
+    "metric": "domain_expiry",
+    "plugin": "web-vitals",
+    "samples": [
+      {
+        "label": "Domain expires in",
+        "name": "days_remaining",
+        "unit": "days"
+      }
+    ]
+  },
+  {
+    "metric": "port",
+    "plugin": "network",
+    "samples": [
+      {
+        "label": "Connect time",
+        "name": "connect_ms",
+        "unit": "ms"
+      }
+    ]
+  },
+  {
+    "metric": "ping",
+    "plugin": "network",
+    "samples": [
+      {
+        "label": "Round trip",
+        "name": "rtt_ms",
+        "unit": "ms"
+      },
+      {
+        "label": "Slowest round trip",
+        "name": "rtt_max_ms",
+        "unit": "ms"
+      },
+      {
+        "label": "Packet loss",
+        "name": "loss_pct",
+        "unit": "percent"
+      }
+    ]
+  },
+  {
+    "metric": "checkin",
+    "plugin": "heartbeat",
+    "samples": [
+      {
+        "label": "Since last check-in",
+        "name": "since_checkin_seconds",
+        "unit": "seconds"
+      },
+      {
+        "label": "Expected every",
+        "name": "period_seconds",
+        "unit": "seconds"
+      }
+    ]
+  },
+  {
+    "metric": "exporter",
+    "plugin": "host",
+    "samples": [
+      {
+        "label": "Scrape time",
+        "name": "scrape_ms",
+        "unit": "ms"
+      },
+      {
+        "label": "Series",
+        "name": "series",
+        "unit": "count"
+      }
+    ]
+  },
+  {
+    "metric": "cpu",
+    "plugin": "host",
+    "samples": [
+      {
+        "label": "CPU busy",
+        "name": "cpu_pct",
+        "unit": "percent"
+      }
+    ]
+  },
+  {
+    "metric": "memory",
+    "plugin": "host",
+    "samples": [
+      {
+        "label": "Memory used",
+        "name": "used_pct",
+        "unit": "percent"
+      },
+      {
+        "label": "Memory available",
+        "name": "available_bytes",
+        "unit": "bytes"
+      }
+    ]
+  },
+  {
+    "metric": "disk_space",
+    "plugin": "host",
+    "samples": [
+      {
+        "label": "Disk used",
+        "name": "used_pct",
+        "unit": "percent"
+      },
+      {
+        "label": "Disk free",
+        "name": "free_bytes",
+        "unit": "bytes"
+      },
+      {
+        "label": "Full in",
+        "name": "hours_to_full",
+        "unit": "hours"
+      }
+    ]
+  },
+  {
+    "metric": "disk_io",
+    "plugin": "host",
+    "samples": [
+      {
+        "label": "Disk busy",
+        "name": "busy_pct",
+        "unit": "percent"
+      }
+    ]
+  },
+  {
+    "metric": "service",
+    "plugin": "host",
+    "samples": [
+      {
+        "label": "Running",
+        "name": "running",
+        "unit": "count"
+      },
+      {
+        "label": "Expected",
+        "name": "expected",
+        "unit": "count"
+      }
+    ]
+  },
+  {
+    "metric": "traffic",
+    "plugin": "host",
+    "samples": [
+      {
+        "label": "Requests",
+        "name": "requests_per_s",
+        "unit": "per_second"
+      },
+      {
+        "label": "Errors",
+        "name": "error_pct",
+        "unit": "percent"
+      }
+    ]
+  }
+]

@@ -1,0 +1,562 @@
+[
+  {
+    "nav_label": "Web Vitals",
+    "plugin_id": "web-vitals",
+    "settings_schema": [
+      {
+        "default": "14",
+        "help": "Certificate is marked Degraded at or below this many days remaining.",
+        "key": "warn_days",
+        "kind": {
+          "integer": {
+            "max": 365,
+            "min": 0
+          }
+        },
+        "label": "Warn at (days remaining)",
+        "metric_id": "tls"
+      },
+      {
+        "default": "3",
+        "help": "Certificate is marked Down at or below this many days remaining.",
+        "key": "critical_days",
+        "kind": {
+          "integer": {
+            "max": 365,
+            "min": 0
+          }
+        },
+        "label": "Critical at (days remaining)",
+        "metric_id": "tls"
+      },
+      {
+        "default": "1h",
+        "help": "How often to check the certificate, e.g. \"1h\".",
+        "key": "interval",
+        "kind": "duration",
+        "label": "Check interval",
+        "metric_id": "tls"
+      },
+      {
+        "default": "0",
+        "help": "Redirects to follow before judging the response. Default 0: a 3xx is judged as it stands, so it is Down unless the expected status names it.",
+        "key": "follow_redirects",
+        "kind": {
+          "integer": {
+            "max": 10,
+            "min": 0
+          }
+        },
+        "label": "Follow redirects",
+        "metric_id": "uptime"
+      },
+      {
+        "default": null,
+        "help": "Time to first byte above which the site is Degraded, e.g. \"500ms\". Unset by default: performance is measured but never judged slow.",
+        "key": "ttfb_budget",
+        "kind": "duration",
+        "label": "Time to first byte budget",
+        "metric_id": "perf"
+      },
+      {
+        "default": null,
+        "help": "Time to first byte above which the site is Down, e.g. \"5s\". Unset by default.",
+        "key": "ttfb_down",
+        "kind": "duration",
+        "label": "Time to first byte limit",
+        "metric_id": "perf"
+      },
+      {
+        "default": "0",
+        "help": "Redirects to follow before measuring the final response; security headers are read from the same response. Default 0.",
+        "key": "follow_redirects",
+        "kind": {
+          "integer": {
+            "max": 10,
+            "min": 0
+          }
+        },
+        "label": "Follow redirects",
+        "metric_id": "perf"
+      },
+      {
+        "default": "hsts, csp, nosniff, referrer_policy, frame_options, secure_cookies",
+        "help": "Comma-separated checks that count towards the score; a failing one is Degraded. Default all six: hsts (Strict-Transport-Security), csp (Content-Security-Policy), nosniff (X-Content-Type-Options), referrer_policy (Referrer-Policy), frame_options (X-Frame-Options), secure_cookies (Secure cookies).",
+        "key": "required",
+        "kind": "text",
+        "label": "Required checks",
+        "metric_id": "headers"
+      },
+      {
+        "default": null,
+        "help": "A score (0-100) below which the site is Down. Unset by default: a missing header is Degraded, never Down.",
+        "key": "down_below",
+        "kind": {
+          "integer": {
+            "max": 100,
+            "min": 0
+          }
+        },
+        "label": "Down below score",
+        "metric_id": "headers"
+      },
+      {
+        "default": null,
+        "help": "Comma-separated IP addresses the name may resolve to; any other address is Down. Empty by default: any answer is accepted.",
+        "key": "expected_addresses",
+        "kind": "text",
+        "label": "Expected addresses",
+        "metric_id": "dns"
+      },
+      {
+        "default": null,
+        "help": "Resolve time above which the site is Degraded, e.g. \"200ms\". Unset by default.",
+        "key": "degraded_above",
+        "kind": "duration",
+        "label": "Degraded above",
+        "metric_id": "dns"
+      },
+      {
+        "default": null,
+        "help": "Phrases the page must contain, comma-separated. Matched case-insensitively in the HTML the server sends.",
+        "key": "expect",
+        "kind": "text",
+        "label": "Expected phrases",
+        "metric_id": "content"
+      },
+      {
+        "default": null,
+        "help": "Phrases the page must not contain, comma-separated, e.g. \"Fatal error\". Matched case-insensitively in the HTML the server sends.",
+        "key": "forbid",
+        "kind": "text",
+        "label": "Forbidden phrases",
+        "metric_id": "content"
+      },
+      {
+        "default": "1m",
+        "help": "How often to check the page's content, e.g. \"1m\". It reads performance's latest fetch, so a shorter interval than performance's fetches the page again.",
+        "key": "interval",
+        "kind": "duration",
+        "label": "Check interval",
+        "metric_id": "content"
+      },
+      {
+        "default": "30",
+        "help": "Domain registration is marked Degraded at or below this many days remaining.",
+        "key": "warn_days",
+        "kind": {
+          "integer": {
+            "max": 365,
+            "min": 0
+          }
+        },
+        "label": "Warn at (days remaining)",
+        "metric_id": "domain_expiry"
+      },
+      {
+        "default": "7",
+        "help": "Domain registration is marked Down at or below this many days remaining.",
+        "key": "critical_days",
+        "kind": {
+          "integer": {
+            "max": 365,
+            "min": 0
+          }
+        },
+        "label": "Critical at (days remaining)",
+        "metric_id": "domain_expiry"
+      },
+      {
+        "default": "1day",
+        "help": "How often to check the domain registration, e.g. \"24h\".",
+        "key": "interval",
+        "kind": "duration",
+        "label": "Check interval",
+        "metric_id": "domain_expiry"
+      },
+      {
+        "default": null,
+        "help": "The registered domain, e.g. example.co.uk, when BEACON cannot find it from the host name.",
+        "key": "domain",
+        "kind": "text",
+        "label": "Registered domain",
+        "metric_id": "domain_expiry"
+      }
+    ],
+    "target_kinds": [
+      "url"
+    ]
+  },
+  {
+    "nav_label": "Network",
+    "plugin_id": "network",
+    "settings_schema": [
+      {
+        "default": "30s",
+        "help": "How often to connect to the port, e.g. \"30s\".",
+        "key": "interval",
+        "kind": "duration",
+        "label": "Port check interval",
+        "metric_id": "port"
+      },
+      {
+        "default": null,
+        "help": "Connect time above which the port is Degraded, e.g. \"500ms\". Unset by default: connect time is measured but never judged slow.",
+        "key": "degraded_above",
+        "kind": "duration",
+        "label": "Slow connect above",
+        "metric_id": "port"
+      },
+      {
+        "default": "30s",
+        "help": "How often to ping the host, e.g. \"30s\".",
+        "key": "interval",
+        "kind": "duration",
+        "label": "Ping interval",
+        "metric_id": "ping"
+      },
+      {
+        "default": "5",
+        "help": "Echo requests sent each check, 200 ms apart. Default 5.",
+        "key": "count",
+        "kind": {
+          "integer": {
+            "max": 20,
+            "min": 1
+          }
+        },
+        "label": "Pings per check",
+        "metric_id": "ping"
+      },
+      {
+        "default": "40",
+        "help": "Share of pings unanswered at or over which the host is Degraded. Default 40. No reply at all is Down.",
+        "key": "loss_degraded_pct",
+        "kind": {
+          "integer": {
+            "max": 100,
+            "min": 1
+          }
+        },
+        "label": "Degraded at loss (%)",
+        "metric_id": "ping"
+      },
+      {
+        "default": null,
+        "help": "Average round trip above which the host is Degraded, e.g. \"200ms\". Unset by default: round trips are measured but never judged slow.",
+        "key": "degraded_above",
+        "kind": "duration",
+        "label": "Slow ping above",
+        "metric_id": "ping"
+      }
+    ],
+    "target_kinds": [
+      "host"
+    ]
+  },
+  {
+    "nav_label": "Heartbeat",
+    "plugin_id": "heartbeat",
+    "settings_schema": [
+      {
+        "default": "1day",
+        "help": "How often the job runs, e.g. \"1d\" or \"15m\".",
+        "key": "period",
+        "kind": "duration",
+        "label": "Expected every",
+        "metric_id": "checkin"
+      },
+      {
+        "default": "1h",
+        "help": "How late a check-in may be before the heartbeat is Down. Default 1h.",
+        "key": "grace",
+        "kind": "duration",
+        "label": "Grace",
+        "metric_id": "checkin"
+      },
+      {
+        "default": "30s",
+        "help": "How often BEACON looks for a missed check-in. Default 30s.",
+        "key": "interval",
+        "kind": "duration",
+        "label": "Check interval",
+        "metric_id": "checkin"
+      }
+    ],
+    "target_kinds": [
+      "heartbeat"
+    ]
+  },
+  {
+    "nav_label": "Host",
+    "plugin_id": "host",
+    "settings_schema": [
+      {
+        "default": null,
+        "help": "e.g. http://db.internal:9100/metrics (node_exporter) or :9182/metrics (windows_exporter). Setting it turns on the host checks.",
+        "key": "url",
+        "kind": "text",
+        "label": "Exporter URL",
+        "metric_id": "exporter"
+      },
+      {
+        "default": "30s",
+        "help": "How often the exporter check scrapes and reports. The other checks keep their own intervals and scrape again when the latest scrape is older than half of theirs, so raising this alone does not scrape less. Default 30s.",
+        "key": "interval",
+        "kind": "duration",
+        "label": "Scrape interval",
+        "metric_id": "exporter"
+      },
+      {
+        "default": null,
+        "help": "Degraded when a scrape takes longer than this, e.g. \"2s\". Unset by default.",
+        "key": "degraded_above",
+        "kind": "duration",
+        "label": "Slow scrape",
+        "metric_id": "exporter"
+      },
+      {
+        "default": "30s",
+        "help": "How often BEACON reads CPU busy time. Default 30s.",
+        "key": "interval",
+        "kind": "duration",
+        "label": "CPU check interval",
+        "metric_id": "cpu"
+      },
+      {
+        "default": "90",
+        "help": "Degraded when the CPUs are at least this busy between two scrapes. Default 90.",
+        "key": "degraded_above",
+        "kind": {
+          "integer": {
+            "max": 100,
+            "min": 1
+          }
+        },
+        "label": "Degraded at CPU %",
+        "metric_id": "cpu"
+      },
+      {
+        "default": null,
+        "help": "Down when the CPUs are at least this busy. Unset by default: a busy CPU alone is not an outage.",
+        "key": "down_above",
+        "kind": {
+          "integer": {
+            "max": 100,
+            "min": 1
+          }
+        },
+        "label": "Down at CPU %",
+        "metric_id": "cpu"
+      },
+      {
+        "default": "30s",
+        "help": "How often BEACON reads memory in use. Default 30s.",
+        "key": "interval",
+        "kind": "duration",
+        "label": "Memory check interval",
+        "metric_id": "memory"
+      },
+      {
+        "default": "90",
+        "help": "Degraded when at least this much memory is in use, counting caches the system can hand back as free. Default 90.",
+        "key": "degraded_above",
+        "kind": {
+          "integer": {
+            "max": 100,
+            "min": 1
+          }
+        },
+        "label": "Degraded at memory %",
+        "metric_id": "memory"
+      },
+      {
+        "default": null,
+        "help": "Down when at least this much memory is in use. Unset by default.",
+        "key": "down_above",
+        "kind": {
+          "integer": {
+            "max": 100,
+            "min": 1
+          }
+        },
+        "label": "Down at memory %",
+        "metric_id": "memory"
+      },
+      {
+        "default": "30s",
+        "help": "How often BEACON reads disk space. Default 30s.",
+        "key": "interval",
+        "kind": "duration",
+        "label": "Disk space check interval",
+        "metric_id": "disk_space"
+      },
+      {
+        "default": "85",
+        "help": "Degraded when any checked disk is at least this full. Default 85.",
+        "key": "degraded_above",
+        "kind": {
+          "integer": {
+            "max": 100,
+            "min": 1
+          }
+        },
+        "label": "Degraded at % full",
+        "metric_id": "disk_space"
+      },
+      {
+        "default": "95",
+        "help": "Down when any checked disk is at least this full. Default 95.",
+        "key": "down_above",
+        "kind": {
+          "integer": {
+            "max": 100,
+            "min": 1
+          }
+        },
+        "label": "Down at % full",
+        "metric_id": "disk_space"
+      },
+      {
+        "default": "1day",
+        "help": "Degraded when a disk is forecast to fill within this. Default 24h; 0s turns the forecast off.",
+        "key": "fill_warning",
+        "kind": "duration",
+        "label": "Fill warning",
+        "metric_id": "disk_space"
+      },
+      {
+        "default": null,
+        "help": "Comma-separated mount points or volumes, e.g. /, /var or C:, D:. Empty checks every disk.",
+        "key": "mounts",
+        "kind": "text",
+        "label": "Mounts to check",
+        "metric_id": "disk_space"
+      },
+      {
+        "default": "30s",
+        "help": "How often BEACON reads disk busy time. Default 30s.",
+        "key": "interval",
+        "kind": "duration",
+        "label": "Disk activity check interval",
+        "metric_id": "disk_io"
+      },
+      {
+        "default": "90",
+        "help": "Degraded when the busiest disk was busy at least this share of the time between two scrapes. Default 90.",
+        "key": "degraded_above",
+        "kind": {
+          "integer": {
+            "max": 100,
+            "min": 1
+          }
+        },
+        "label": "Degraded at disk busy %",
+        "metric_id": "disk_io"
+      },
+      {
+        "default": null,
+        "help": "Down when the busiest disk was at least this busy. Unset by default: a busy disk alone is not an outage.",
+        "key": "down_above",
+        "kind": {
+          "integer": {
+            "max": 100,
+            "min": 1
+          }
+        },
+        "label": "Down at disk busy %",
+        "metric_id": "disk_io"
+      },
+      {
+        "default": null,
+        "help": "Comma-separated names, e.g. postgresql, nginx. Linux needs node_exporter's --collector.systemd; Windows uses windows_exporter's service collector.",
+        "key": "names",
+        "kind": "text",
+        "label": "Services",
+        "metric_id": "service"
+      },
+      {
+        "default": "30s",
+        "help": "How often BEACON reads the services' states. Default 30s.",
+        "key": "interval",
+        "kind": "duration",
+        "label": "Service check interval",
+        "metric_id": "service"
+      },
+      {
+        "default": null,
+        "help": "The app's or nginx exporter's /metrics URL; setting it turns traffic on. May be the exporter URL.",
+        "key": "url",
+        "kind": "text",
+        "label": "Metrics URL",
+        "metric_id": "traffic"
+      },
+      {
+        "default": "http_requests_total",
+        "help": "The counter of requests served. Default http_requests_total; OpenTelemetry apps use http_server_request_duration_seconds_count.",
+        "key": "counter",
+        "kind": "text",
+        "label": "Request counter",
+        "metric_id": "traffic"
+      },
+      {
+        "default": "code",
+        "help": "The counter's label holding the HTTP status. Default code; OpenTelemetry apps use http_response_status_code.",
+        "key": "status_label",
+        "kind": "text",
+        "label": "Status label",
+        "metric_id": "traffic"
+      },
+      {
+        "default": "5",
+        "help": "Degraded when at least this share of requests failed with 5xx between two scrapes. Default 5.",
+        "key": "error_degraded_pct",
+        "kind": {
+          "integer": {
+            "max": 100,
+            "min": 1
+          }
+        },
+        "label": "Degraded at 5xx %",
+        "metric_id": "traffic"
+      },
+      {
+        "default": "50",
+        "help": "Down when at least this share of requests failed with 5xx. Default 50.",
+        "key": "error_down_pct",
+        "kind": {
+          "integer": {
+            "max": 100,
+            "min": 1
+          }
+        },
+        "label": "Down at 5xx %",
+        "metric_id": "traffic"
+      },
+      {
+        "default": "20",
+        "help": "With fewer requests than this between two scrapes, only the rate is reported, with no error verdict. Default 20.",
+        "key": "min_requests",
+        "kind": {
+          "integer": {
+            "max": 100000,
+            "min": 1
+          }
+        },
+        "label": "Minimum requests",
+        "metric_id": "traffic"
+      },
+      {
+        "default": "30s",
+        "help": "How often BEACON scrapes the metrics URL. Default 30s.",
+        "key": "interval",
+        "kind": "duration",
+        "label": "Traffic check interval",
+        "metric_id": "traffic"
+      }
+    ],
+    "target_kinds": [
+      "host"
+    ]
+  }
+]

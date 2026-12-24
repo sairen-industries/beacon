@@ -1,0 +1,28 @@
+[package]
+name = "beacon-source-proxmox"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "BEACON evidence source: Proxmox guest tasks (change events) and status (facts), read-only"
+
+[dependencies]
+beacon-core.workspace = true
+async-trait.workspace = true
+chrono.workspace = true
+humantime-serde.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+# The fake Proxmox the tests read from.
+axum.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net"] }
+
+[lints]
+workspace = true

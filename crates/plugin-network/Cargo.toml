@@ -1,0 +1,27 @@
+[package]
+name = "beacon-plugin-network"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "BEACON network plugin: TCP port and ICMP ping checks for host targets"
+
+[dependencies]
+beacon-core.workspace = true
+async-trait.workspace = true
+tokio = { workspace = true, features = ["net"] }
+serde.workspace = true
+toml.workspace = true
+url.workspace = true
+humantime-serde.workspace = true
+socket2.workspace = true
+
+[dev-dependencies]
+# `test-util` gates `beacon_core::testing::sample_target`, which the tests
+# build their targets from rather than repeating its defaults here.
+beacon-core = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

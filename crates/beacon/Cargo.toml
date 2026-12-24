@@ -1,0 +1,65 @@
+[package]
+name = "beacon"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "SAIREN BEACON — self-hosted uptime, performance and security monitoring"
+build = "build.rs"
+
+[lib]
+name = "beacon_daemon"
+path = "src/lib.rs"
+
+[[bin]]
+name = "beacon"
+path = "src/main.rs"
+
+[dependencies]
+beacon-core.workspace = true
+beacon-plugin-web-vitals.workspace = true
+beacon-plugin-network.workspace = true
+beacon-plugin-heartbeat.workspace = true
+beacon-plugin-host.workspace = true
+# The Proxmox evidence source (read-only), registered by the wiring.
+beacon-source-proxmox.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+clap.workspace = true
+reqwest.workspace = true
+url.workspace = true
+axum.workspace = true
+serde_json.workspace = true
+# `beacon restore` names the files it moves aside by the time it ran.
+chrono.workspace = true
+# `[evidence.<source>]` tables reach the wiring as raw TOML.
+toml.workspace = true
+
+[dev-dependencies]
+# `test-util` pulls in `beacon_core::testing` (FakeStore etc.), used by
+# wiring.rs's own `#[cfg(test)]` module to prove `analyst_factory_for` builds a
+# live, wired analyst -- see that module's doc.
+beacon-core = { path = "../core", features = ["test-util"] }
+# `test-util` exposes `test_server::TestServer`, the loopback site the
+# perf/headers sharing trace test probes through the production wiring.
+beacon-plugin-web-vitals = { path = "../plugin-web-vitals", features = ["test-util"] }
+# `test-util` exposes `test_server::TestServer`, the loopback exporter the
+# host traces (`host_resources_reach_the_api.rs`) scrape through the wiring.
+beacon-plugin-host = { workspace = true, features = ["test-util"] }
+chrono.workspace = true
+toml.workspace = true
+tempfile.workspace = true
+async-trait.workspace = true
+rusqlite.workspace = true
+# In-process router calls for the edit trace test
+# (`edits_reach_the_running_target.rs`), as core's API tests make them.
+tower.workspace = true
+http-body-util.workspace = true
+
+[lints]
+workspace = true

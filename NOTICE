@@ -1,0 +1,15 @@
+SAIREN BEACON
+Copyright 2026 SAIREN LTD
+
+This product includes software developed by SAIREN LTD (https://sairen.co.uk/).
+
+Fonts
+-----
+This product bundles self-hosted latin font subsets under ui/src/fonts/:
+
+- Space Grotesk (Florian Karsten) — SIL Open Font License 1.1
+- Inter (Rasmus Andersson) — SIL Open Font License 1.1
+- IBM Plex Mono (IBM Corp.) — SIL Open Font License 1.1
+
+All three typefaces are licensed under the SIL Open Font License, Version 1.1.
+See ui/src/fonts/OFL.txt and https://openfontlicense.org/open-font-license-official-text/

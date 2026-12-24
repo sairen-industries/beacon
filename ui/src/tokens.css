@@ -1,0 +1,102 @@
+/* Design tokens: SAIREN Obsidian Monochrome + precision telemetry accents,
+   for both dark (default) and precision daylight light themes.
+
+   Rationale: one file holds the whole palette, so style.css and every
+   component read var(--token) only and a theme is a single block of
+   values. Dark is the default (:root); light overrides the colours and
+   shadows under prefers-color-scheme: light. Both themes define every
+   token. src/lib/contrast.test.ts parses this file and checks each
+   text-on-surface pair against WCAG 4.5:1 and each state colour against
+   3:1, so an edit here that breaks contrast fails the build. Colours that
+   the contrast test compares are opaque #rrggbb. */
+
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces: obsidian monochrome — zero blue cast */
+  --bg: #060606;
+  --surface: #0d0d0d;
+  --surface-2: #151515;
+  --border: #ffffff1a;
+  --border-strong: #ffffff38;
+  --scrim: #00000099;
+
+  /* Text */
+  --fg: #f5f5f5;
+  --muted: #9c9c9c;
+
+  /* Accent: SAIREN Electric Cyan (action, selection, focus, telemetry line) */
+  --accent: #35e0ff;
+  --accent-soft: #35e0ff1f;
+
+  /* States. --unmeasured is BEACON's own "could not measure", never a
+     site state; it shares --unknown's grey and differs by glyph. */
+  --up: #58ffc8;
+  --degraded: #ffb454;
+  --down: #ff5c6c;
+  --unknown: #8c8c8c;
+  --unmeasured: #8c8c8c;
+  /* The glyph (or text) drawn on a state colour */
+  --on-state: #060606;
+
+  /* Error banner */
+  --banner-bg: #2a0c10;
+  --banner-fg: #ffb3ba;
+
+  /* Architectural shape */
+  --radius-sm: 4px;
+  --radius: 8px;
+  --radius-lg: 10px;
+
+  /* Depth: crisp hairline elevation + obsidian ambient shadow */
+  --shadow-card: 0 1px 0 #ffffff0a inset, 0 14px 36px -22px #000000cc;
+  --shadow-raised: 0 1px 0 #ffffff0d inset, 0 20px 48px -16px #000000e6;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+
+  /* Type: self-hosted SAIREN typefaces (Space Grotesk, Inter, IBM Plex Mono) */
+  --font-display: "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", monospace;
+  --text-sm: 12px;
+  --text: 13px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    /* Precision technical daylight — zero blue mud */
+    --bg: #f3f3f0;
+    --surface: #ffffff;
+    --surface-2: #eaeae6;
+    --border: #0a0a0c1a;
+    --border-strong: #0a0a0c38;
+    --scrim: #0a0a0c66;
+
+    --fg: #0b0b0c;
+    --muted: #525258;
+
+    --accent: #00758f;
+    --accent-soft: #00758f1c;
+
+    --up: #047857;
+    --degraded: #9a5b00;
+    --down: #c81e32;
+    --unknown: #626268;
+    --unmeasured: #626268;
+    --on-state: #ffffff;
+
+    --banner-bg: #ffe9ec;
+    --banner-fg: #82071e;
+
+    --shadow-card: 0 1px 2px #0a0a0c0d, 0 1px 3px #0a0a0c08;
+    --shadow-raised: 0 12px 28px -8px #0a0a0c1f, 0 1px 3px #0a0a0c0d;
+  }
+}

@@ -1,0 +1,61 @@
+[package]
+name = "beacon-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "BEACON core: domain-agnostic scheduling, storage, alerting and API"
+
+[lib]
+name = "beacon_core"
+path = "src/lib.rs"
+
+[features]
+# `tower` is only needed for `api::test_support`'s in-process router calls
+# (`.oneshot`); pulling it in only when `test-util` is enabled keeps it out of
+# the release binary's dependency graph.
+test-util = ["dep:tower"]
+# `ts` derives `ts_rs::TS` on every API type so `api::typegen` can render
+# `ui/src/generated/api.ts`. Only the drift test needs it, through the
+# dev-dependency self-reference, so release builds never compile `ts-rs`.
+ts = ["dep:ts-rs"]
+
+[dependencies]
+tokio.workspace = true
+tokio-util.workspace = true
+reqwest.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+toml_edit.workspace = true
+humantime-serde.workspace = true
+humantime.workspace = true
+chrono.workspace = true
+url.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+async-trait.workspace = true
+axum.workspace = true
+tower-http.workspace = true
+rust-embed.workspace = true
+mime_guess.workspace = true
+lettre.workspace = true
+getrandom.workspace = true
+base64.workspace = true
+sha2.workspace = true
+tower = { workspace = true, optional = true }
+ts-rs = { workspace = true, optional = true }
+
+[dev-dependencies]
+beacon-core = { path = ".", features = ["test-util", "ts"] }
+tempfile.workspace = true
+tower.workspace = true
+http-body-util.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,3043 @@
+/* Every colour, radius, shadow and size comes from tokens.css, imported
+   first by main.ts: this file uses var(--token) only, never a literal
+   colour. */
+
+* {
+  box-sizing: border-box;
+}
+
+/* The hidden attribute wins over any display rule below, such as
+   .chart-controls' flex, which would otherwise show a hidden element. */
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 80% 42% at 50% -6%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 68%),
+    radial-gradient(color-mix(in srgb, var(--fg) 7%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
+  background-attachment: fixed;
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: var(--text-md);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The app shell (app.ts): the sidebar beside the main pane. Only the main
+   pane changes on navigation. */
+.app-shell {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+/* A token prompt that covers the whole app replaces the shell in #app; it
+   keeps a readable column with the page's gutter. */
+#app > :not(.app-shell) {
+  max-width: 480px;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 0 var(--space-4);
+}
+
+main {
+  min-width: 0;
+  max-width: 1200px;
+  padding: var(--space-5);
+}
+
+main:focus {
+  outline: none;
+}
+
+/* The notices about all of BEACON (app-notices.ts), above every screen.
+   They stay in view while the page scrolls, so the sidebar's ticks and a
+   target's "up for" are never on screen without them: sticky in the flow,
+   so unscrolled they cover nothing, opaque over what scrolls under them,
+   above the map's layers and under the phone's top bar and menu. */
+.app-notices {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--bg);
+}
+
+.app-notices > .banner {
+  margin-bottom: var(--space-4);
+}
+
+/* Hidden until focused, then the first thing on screen. */
+.skip-link {
+  position: absolute;
+  left: var(--space-2);
+  top: var(--space-2);
+  z-index: 10;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow-raised);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+/* The sidebar (sidebar.ts): stays in view while the main pane scrolls. */
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-3);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+/* Initial boot state before main.ts mounts the shell. */
+.boot-loading {
+  margin: 22vh auto 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: var(--text);
+  letter-spacing: 0.04em;
+}
+
+/* The SAIREN Hex + ECG Pulse SVG mark (components/brand-mark.ts). */
+.brand-mark {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+}
+
+.brand-mark-hex {
+  stroke: var(--fg);
+  opacity: 0.9;
+}
+
+.brand-mark-pulse {
+  stroke: var(--accent);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 55%, transparent));
+}
+
+.brand-lockup-text {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1;
+  gap: 3px;
+}
+
+.brand-lockup-name {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--fg);
+}
+
+.brand-lockup-sub {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  color: var(--muted);
+}
+
+.sidebar-wordmark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px var(--space-2) var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.sidebar-nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.sidebar-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: var(--space-3) var(--space-2) var(--space-1);
+}
+
+.sidebar-heading {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+
+.sidebar-count {
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.sidebar-link[aria-current="page"] .sidebar-icon,
+.sidebar-add .sidebar-icon {
+  color: var(--accent);
+}
+
+.sidebar-target-kind {
+  margin-left: auto;
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.sidebar-scrim {
+  display: none;
+}
+
+.sidebar-targets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar-link,
+.sidebar-target {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 7px var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+  font-size: var(--text);
+  text-decoration: none;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.sidebar-link:hover,
+.sidebar-target:hover {
+  background: var(--surface-2);
+}
+
+.sidebar-link[aria-current="page"],
+.sidebar-target[aria-current="page"] {
+  background: var(--surface-2);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.sidebar-link[aria-current="page"]::before,
+.sidebar-target[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 5px;
+  bottom: 5px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.sidebar-target-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.sidebar .sidebar-note {
+  margin: var(--space-1) var(--space-2);
+  font-size: var(--text);
+}
+
+.sidebar-add {
+  color: var(--accent);
+}
+
+/* Settings sits at the bottom of the sidebar. */
+.sidebar-settings {
+  margin-top: auto;
+}
+
+/* The topbar (sidebar.ts) stands in for the sidebar below 720 px; on a
+   wide screen it is hidden. */
+.topbar {
+  display: none;
+}
+
+.topbar-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.topbar-state {
+  display: inline-flex;
+  flex: 1;
+}
+
+.menu-button {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--fg);
+  font: inherit;
+}
+
+/* A keyboard user always sees where they are: links, buttons, inputs,
+   cards, table regions and the check-in commands share one accent ring. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+.card:focus-visible,
+.table-scroll:focus-visible,
+.ping-examples:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A table scrolls inside its own region (components/table-scroll.ts), so a
+   wide one never widens the page. */
+.table-scroll {
+  max-width: 100%;
+  margin-top: 8px;
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+}
+
+.table-scroll > table {
+  margin-top: 0;
+}
+
+/* A phone: the sidebar gives way to the topbar and opens as an overlay
+   below it from the menu button; the main pane takes the full width. */
+@media (max-width: 720px) {
+  .app-shell {
+    display: block;
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    height: 56px;
+    padding: 0 var(--space-4);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sidebar {
+    display: none;
+  }
+
+  .sidebar-scrim {
+    position: fixed;
+    inset: 56px 0 0 0;
+    z-index: 25;
+    display: block;
+    background: var(--scrim);
+  }
+
+  .sidebar.open {
+    position: fixed;
+    top: 56px;
+    left: 0;
+    z-index: 30;
+    display: flex;
+    width: min(300px, 85vw);
+    height: calc(100vh - 56px);
+    border-right: 1px solid var(--border);
+    box-shadow: var(--shadow-raised);
+  }
+
+  main {
+    padding: var(--space-4);
+  }
+
+  /* Below the top bar, which is 56 px and sticks above them. */
+  .app-notices {
+    top: 56px;
+  }
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+h1 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 0.5em 0;
+}
+
+h2 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 1em 0 0.5em;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.12s ease;
+}
+
+a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+a.btn:hover,
+a.sidebar-link:hover,
+a.sidebar-target:hover,
+a.problem-card:hover {
+  text-decoration: none;
+}
+
+/* The shared banner (components/banner.ts). */
+.banner {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+}
+
+.banner-error {
+  background: var(--banner-bg);
+  color: var(--banner-fg);
+}
+
+/* A warning: nothing has failed, but something is set up to (alerts with
+   nowhere to go). The degraded colour marks its edge only; the words say
+   it, in the page's own text colour. */
+.banner-warning {
+  background: var(--surface-2);
+  color: var(--fg);
+  border-left: 3px solid var(--degraded);
+}
+
+.banner-warning a {
+  font-weight: 600;
+}
+
+.banner-info {
+  background: var(--surface-2);
+  color: var(--fg);
+  border-left: 3px solid var(--accent);
+}
+
+/* The card (components/card.ts): a raised architectural instrument panel
+   with a subtle top-edge specular hairline. */
+.card {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-4);
+}
+
+.card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-strong) 50%, transparent);
+  pointer-events: none;
+}
+
+/* Signature SAIREN 9px top-right architectural corner bracket tick on
+   hero and active telemetry panels. */
+.problem-card::after,
+.chart-card::after,
+.metric-card[aria-pressed="true"]::after,
+.token-card::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 9px;
+  height: 9px;
+  border-top: 2px solid var(--border-strong);
+  border-right: 2px solid var(--border-strong);
+  border-top-right-radius: var(--radius);
+  pointer-events: none;
+}
+
+.metric-card[aria-pressed="true"]::after,
+.chart-card::after {
+  border-color: var(--accent);
+}
+
+.card-highlight {
+  border-top-width: 2px;
+}
+
+.card-highlight-degraded {
+  border-top-color: var(--degraded);
+  background-image: radial-gradient(ellipse 70% 55% at 0% 0%, color-mix(in srgb, var(--degraded) 8%, transparent), transparent 68%);
+}
+
+.card-highlight-down {
+  border-top-color: var(--down);
+  background-image: radial-gradient(ellipse 70% 55% at 0% 0%, color-mix(in srgb, var(--down) 10%, transparent), transparent 68%);
+}
+
+.card-highlight-unmeasured {
+  border-top-color: var(--unmeasured);
+}
+
+/* The status pill (components/pill.ts): the state's icon and words in a
+   rounded chip, edged in the state's colour. The words say the state, so
+   the colour is never the only sign of it. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.pill-up {
+  border-color: var(--up);
+}
+
+.pill-degraded {
+  border-color: var(--degraded);
+}
+
+.pill-down {
+  border-color: var(--down);
+}
+
+.pill-unknown {
+  border-color: var(--unknown);
+}
+
+/* Unmeasured is grey, never red: a BEACON fault is not the site's outage. */
+.pill-unmeasured {
+  border-color: var(--unmeasured);
+}
+
+/* The page header (components/page-header.ts). */
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.page-header h1 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.page-meta {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.empty-state {
+  color: var(--muted);
+  margin: 24px 0 8px;
+}
+
+/* Applied to the dashboard content wrapper while a poll has failed: dims the
+   last-known-good table so a viewer glancing past the error banner cannot
+   mistake stale data for a live, healthy dashboard. */
+.stale {
+  opacity: 0.5;
+}
+
+/* The token prompt (token-prompt.ts): one centred card. */
+/* The token prompt stands alone in the page, so its card takes the
+   larger radius. */
+.token-card {
+  border-radius: var(--radius-lg);
+  max-width: 420px;
+  margin: 12vh auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.token-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.token-card h1 {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.token-card p {
+  margin: 0;
+}
+
+.token-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.token-form .btn {
+  align-self: stretch;
+  padding: 10px 16px;
+}
+
+.token-card > .btn,
+.token-card > a {
+  align-self: flex-start;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+
+.target-table th,
+.target-table td,
+.settings-table th,
+.settings-table td {
+  text-align: left;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-table th {
+  color: var(--muted);
+  font-weight: 500;
+  width: 40%;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--on-state);
+}
+
+.state-up {
+  background: var(--up);
+}
+
+.state-degraded {
+  background: var(--degraded);
+}
+
+.state-down {
+  background: var(--down);
+}
+
+.state-unknown {
+  background: var(--unknown);
+}
+
+/* Not measured: BEACON could not take the measurement. Grey and outlined so
+   it is never read as a site state. The label is --muted: --unmeasured is a
+   non-text colour (3:1) and is too light for text on the light --bg. */
+.state-unmeasured {
+  background: transparent;
+  color: var(--muted);
+  border: 1px dashed var(--unmeasured);
+}
+
+/* The status icon (components/status-icon.ts): a filled circle holding a
+   glyph, so a state reads by shape as well as colour. The glyph is
+   --on-state, which meets 4.5:1 on every state colour in both themes. */
+.status-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--on-state);
+  vertical-align: middle;
+}
+
+.status-icon.status-up {
+  background: var(--up);
+}
+
+.status-icon.status-degraded {
+  background: var(--degraded);
+}
+
+.status-icon.status-down {
+  background: var(--down);
+}
+
+.status-icon.status-unknown {
+  background: var(--unknown);
+}
+
+/* Unmeasured is grey, never red: a BEACON fault is not the site's outage. */
+.status-icon.status-unmeasured {
+  background: var(--unmeasured);
+}
+
+/* The perf metric's phase bar: one span per phase of a fetch, each as
+   wide as its share of the total. Colours come from the existing palette;
+   the bar's aria-label carries the same numbers in words. */
+.phase-bar {
+  display: flex;
+  height: 0.6em;
+  min-width: 8em;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.phase-dns {
+  background: var(--unknown);
+}
+
+.phase-connect {
+  background: var(--degraded);
+}
+
+.phase-tls {
+  background: var(--up);
+}
+
+.phase-ttfb {
+  background: var(--fg);
+}
+
+.phase-transfer {
+  background: var(--muted);
+}
+
+.url-cell {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Consistent styling for native <select> controls across screens. */
+select.silence-menu,
+.chart-controls select {
+  font: inherit;
+  font-size: var(--text);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--fg);
+  cursor: pointer;
+}
+
+select.silence-menu:hover,
+.chart-controls select:hover {
+  border-color: var(--border-strong);
+}
+
+/* A reason's colour follows its row's outcome: only a Down reason is red;
+   a skipped or unmeasured probe's reason is context, never a verdict. */
+.reason-down {
+  color: var(--down);
+}
+
+.reason-degraded {
+  color: var(--degraded);
+}
+
+.reason-muted {
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+  margin: 8px 0 16px;
+}
+
+button {
+  font: inherit;
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--fg);
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+/* The shared button (components/button.ts): architectural 6px radius and
+   tracked uppercase mono on primary actions. */
+.btn {
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 7px 14px;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-state);
+  font-weight: 600;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: var(--bg);
+}
+
+.btn-secondary {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--fg);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btn-planned {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--fg);
+}
+
+.btn-planned:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-state);
+}
+
+.btn-danger {
+  background: transparent;
+  color: var(--down);
+  border-color: var(--down);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--down) 14%, transparent);
+  border-color: var(--down);
+}
+
+/* Forms (settings.ts, targets.ts's target form, settings-form.ts): cards
+   of fields, each label above its control and its error under it. */
+.form-card {
+  max-width: 720px;
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 719px) {
+  .form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.target-form,
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.settings-form {
+  gap: var(--space-4);
+  max-width: 640px;
+}
+
+.settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* A card's padding already spaces its heading from its edge. */
+.card > h2:first-child {
+  margin-top: 0;
+}
+
+.settings-card > h2 {
+  margin-bottom: 0;
+}
+
+.settings-card > .btn,
+.settings-card > p {
+  align-self: flex-start;
+  margin: 0;
+}
+
+.test-alert {
+  max-width: 640px;
+  margin-top: var(--space-4);
+}
+
+.form-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.field label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.field input:not([type="checkbox"]),
+.field select,
+.field textarea {
+  font: inherit;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.field-row input {
+  flex: 1;
+}
+
+.field input[aria-invalid="true"] {
+  border-color: var(--down);
+}
+
+/* SAIREN toggle switch for boolean settings (settings.ts). */
+.field-toggle {
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  gap: var(--space-1);
+}
+
+.field-toggle.field-disabled {
+  opacity: 0.55;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.toggle-input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.toggle-input::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--muted);
+  transition: transform 0.14s ease, background-color 0.14s ease;
+}
+
+.toggle-input:checked {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.toggle-input:checked::after {
+  transform: translateX(14px);
+  background: var(--accent);
+}
+
+.toggle-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.toggle-input:disabled {
+  cursor: not-allowed;
+}
+
+.field .toggle-label {
+  font-family: var(--font);
+  font-size: var(--text);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.field-disabled .toggle-label {
+  cursor: not-allowed;
+}
+
+/* The target form's "What to check" choice: 3 selectable kind cards. */
+.kind-choice {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+@media (max-width: 719px) {
+  .kind-choice {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kind-choice legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-size: var(--text);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.kind-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.kind-option:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.kind-option:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.kind-option input {
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+}
+
+.kind-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kind-text label {
+  font-size: var(--text);
+  font-weight: 600;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.kind-desc {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
+.scope-group {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-left: 2px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.scope-group > .scope-badge {
+  margin: 0 var(--space-2) var(--space-1) 0;
+  vertical-align: middle;
+}
+
+.scope-group > h3 {
+  display: inline-block;
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-md);
+  vertical-align: middle;
+}
+
+.scope-about {
+  margin: var(--space-1) 0 var(--space-3);
+}
+
+.plain-http-hint {
+  margin: var(--space-1) 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* A field's error, under the field. */
+.field-error {
+  margin: 0;
+  color: var(--down);
+  font-size: var(--text);
+}
+
+/* The target form's Advanced disclosure (targets.ts): the tuning fields
+   and each plugin's intervals, closed unless one of them is configured. */
+.advanced > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.advanced[open] > summary {
+  margin-bottom: var(--space-3);
+}
+
+.advanced > .field,
+.advanced-group {
+  margin-bottom: var(--space-3);
+}
+
+.advanced-group > h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text);
+}
+
+.advanced-group > div:not(.form-grid-2) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* One metric's fields under its name (settings-form.ts). */
+.metric-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.metric-settings > h3,
+.metric-settings > h4 {
+  margin: 0;
+  font-size: var(--text);
+}
+
+/* The main section's wrapper has no gap of its own. */
+.plugin-settings .metric-settings + .metric-settings {
+  margin-top: var(--space-3);
+}
+
+.notifier-list {
+  padding-left: 20px;
+}
+
+/* The Settings screen's Email card: a To box that grows downwards. */
+.email-settings textarea {
+  resize: vertical;
+}
+
+/* "Send test alert" results: one line per channel, a tick or a cross. */
+.test-results {
+  list-style: none;
+  padding-left: 0;
+}
+
+.test-results li {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.test-mark {
+  display: inline-block;
+  width: 1.2em;
+  font-weight: 700;
+}
+
+.test-ok .test-mark {
+  color: var(--up);
+}
+
+.test-failed .test-mark {
+  color: var(--down);
+}
+
+.note {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+/* The target page (targets.ts): the header's state pill and uptime line,
+   a grid of metric cards, then the chart, history and signals as cards. */
+
+a.btn {
+  display: inline-block;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.metric-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+/* A phone: metric cards sit two to a row, so a target's checks fit on
+   one screen; only below 360 px, where two would crush the numbers, do
+   they stack to one column. */
+@media (max-width: 720px) {
+  .metric-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 359px) {
+  .metric-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A metric card is a button: it keeps the card's surface, not a button's. */
+.metric-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 14px var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  text-align: left;
+  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.metric-card:hover {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+
+/* The selected card: crisp cyan accent border + subtle ambient top glow. */
+.metric-card[aria-pressed="true"] {
+  border-color: var(--accent);
+  background-image: radial-gradient(ellipse 90% 60% at 50% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 28px -10px color-mix(in srgb, var(--accent) 35%, transparent), var(--shadow-card);
+}
+
+.metric-card[aria-pressed="true"].card-highlight-down {
+  border-top-color: var(--down);
+}
+
+.metric-card[aria-pressed="true"].card-highlight-degraded {
+  border-top-color: var(--degraded);
+}
+
+.metric-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.metric-card-title-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  line-height: 1.25;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.metric-card-plugin {
+  color: var(--muted);
+}
+
+.metric-card-plugin::after {
+  content: " //" / "";
+  color: var(--border-strong);
+}
+
+.metric-card-name {
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.metric-card-headline {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-meter {
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin: 2px 0;
+  border-radius: 2px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.metric-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.metric-meter-fill.metric-meter-degraded {
+  background: var(--degraded);
+}
+
+.metric-meter-fill.metric-meter-down {
+  background: var(--down);
+}
+
+.metric-card-sub {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-card-callout {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 2px 8px;
+  margin-top: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--degraded);
+  background: color-mix(in srgb, var(--degraded) 14%, var(--bg));
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* A card's sub line that is its probe's reason takes the outcome's colour. */
+.metric-card-sub.reason-down {
+  color: var(--down);
+}
+
+.metric-card-sub.reason-degraded {
+  color: var(--degraded);
+}
+
+/* BEACON measured nothing: grey text, never a number or a verdict. */
+.metric-card-unmeasured .metric-card-headline {
+  color: var(--muted);
+}
+
+.chart-card,
+.history-card,
+.signals-card,
+.ping-card,
+.target-incidents-card {
+  margin-bottom: var(--space-4);
+}
+
+.chart-card h2:first-child,
+.history-card h2:first-child,
+.signals-card h2:first-child,
+.ping-card h2:first-child,
+.target-incidents-card h2:first-child {
+  margin-top: 0;
+}
+
+/* A heartbeat's Ping URL card: the URL and its Copy button on one row
+   (the URL shrinking, never pushing the button off a phone), the copy
+   result under them, then the curl lines, which scroll rather than wrap. */
+.ping-card label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.ping-url-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.ping-url-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.ping-copy-btn {
+  flex: none;
+  min-width: 96px;
+}
+
+.ping-copy-btn.copied {
+  border-color: var(--up);
+  color: var(--up);
+}
+
+.ping-copy-status {
+  display: block;
+  min-height: 1.4em;
+  margin-top: var(--space-1);
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.ping-examples {
+  overflow-x: auto;
+  margin: var(--space-3) 0 var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  white-space: pre;
+}
+
+.ping-card code {
+  font-family: var(--font-mono);
+}
+
+.chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-bottom: var(--space-3);
+}
+
+/* The selected check's own uptime, between the controls and its chart. */
+.check-uptime {
+  margin: 0 0 var(--space-2);
+}
+
+.detail-box:empty {
+  display: none;
+}
+
+.detail-box {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-3);
+}
+
+/* A plugin detail's own heading ("Failing checks"): a label over its
+   list, smaller than the card's h2. */
+.detail-box .detail-heading {
+  font-size: var(--text);
+  font-weight: 600;
+  margin: 0 0 var(--space-2);
+}
+
+/* Signals are advisory: deliberately neutral, never the state colours.
+   Scoped to the target page: the home page styles its own signal list
+   under the same class names (section.signals), and neither may reach
+   the other. */
+.target-body .signal-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+
+.target-body .signal-list li {
+  border-left: 3px solid var(--muted);
+  padding: 4px 10px;
+  margin-bottom: 8px;
+}
+
+.target-body .signal-meta {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.signal-severity {
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+/* The Signals card's Details: analyst ids and status, closed by default. */
+.signal-details {
+  margin-top: var(--space-2);
+}
+
+.signal-details > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+/* Analyst status lines and signal sources: neutral like signals, never a
+   state colour. */
+.signal-sources,
+.analyst-status {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.signal-sources li,
+.analyst-status li {
+  margin-bottom: 2px;
+}
+
+/* Charts show a trend, not a verdict: the accent and neutrals only, never
+   the state colours. The SVG keeps its viewBox's aspect ratio at full width. */
+.chart-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.chart-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.chart-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.chart-stat + .chart-stat {
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--border);
+}
+
+.chart-stat dt {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+
+.chart-stat dd {
+  margin: 0;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-plot {
+  position: relative;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 4px 0 16px;
+}
+
+.chart-hover-hidden {
+  display: none;
+}
+
+.chart-crosshair {
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.7;
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-hover-dot {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 6px var(--accent));
+  pointer-events: none;
+}
+
+.chart-tooltip {
+  position: absolute;
+  top: 6px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 2;
+  padding: 7px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(12px);
+  color: var(--fg);
+  box-shadow: var(--shadow-raised);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chart-tooltip-time {
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+
+.chart-tooltip-val {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.chart-tooltip-range {
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+
+.chart-band {
+  fill: var(--fg);
+  opacity: 0.08;
+  stroke: none;
+}
+
+/* The soft gradient under the line: the accent fading to nothing. The
+   stops are elements (chart.ts), coloured here, never an inline style. */
+.chart-fill {
+  stroke: none;
+}
+
+.chart-fill-top {
+  stop-color: var(--accent);
+  stop-opacity: 0.24;
+}
+
+.chart-fill-bottom {
+  stop-color: var(--accent);
+  stop-opacity: 0;
+}
+
+.chart-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 45%, transparent));
+  vector-effect: non-scaling-stroke;
+}
+
+circle.chart-line {
+  fill: var(--accent);
+  stroke: none;
+}
+
+line.chart-axis {
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+  vector-effect: non-scaling-stroke;
+}
+
+text.chart-axis {
+  fill: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.range-buttons {
+  display: flex;
+  gap: 4px;
+}
+
+.range-buttons button {
+  padding: 4px 10px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.range-buttons button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* Compact tabular monospace timestamps and subtle row hover on History. */
+.history-table th,
+.history-table td {
+  padding: 6px 8px;
+  font-size: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.history-table tbody tr:hover td {
+  background: var(--surface-2);
+}
+
+.history-time,
+.history-samples {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/* A history row's outcome icon, before its text; the cell stays a cell. */
+.outcome-cell .status-icon {
+  margin-right: var(--space-2);
+  vertical-align: middle;
+}
+
+/* A run of identical history rows folds into one row whose Time cell is
+   a toggle, "×42 · 00:35–00:42"; opened, its rows sit under it on the
+   raised surface, indented, so they read as the run's and not as new
+   rows. The triangle is decoration: aria-expanded says open or shut. */
+.history-run-toggle {
+  font: inherit;
+  color: var(--fg);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 2px var(--space-2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.history-run-toggle::before {
+  content: "▸ " / "";
+}
+
+.history-run-toggle[aria-expanded="true"]::before {
+  content: "▾ " / "";
+}
+
+.history-run-member td {
+  background: var(--surface-2);
+}
+
+.history-run-member td:first-child {
+  padding-left: var(--space-5);
+}
+
+/* The home screen's banners (the poll's and the silences') sit above what
+   they are about. */
+.home > .banner,
+.home .silences > .banner,
+.home section > .banner,
+.silences-inline > .banner {
+  margin-bottom: var(--space-4);
+}
+
+/* Silences (row 5.4). The page header carries "Silence all" among its
+   actions. A silence is not a site state, so its badge is outlined rather
+   than coloured, and the all-targets banner is a warning border, not the
+   error banner: nothing has failed, but alarms are being held. */
+
+select.silence-menu {
+  line-height: 1.3;
+}
+
+.silence-banner {
+  border: 1px solid var(--degraded);
+  border-left-width: 4px;
+  padding: 12px;
+  border-radius: 6px;
+  margin-bottom: 16px;
+}
+
+.silence-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px;
+  margin-bottom: 16px;
+}
+
+.silence-form-title {
+  flex-basis: 100%;
+  margin: 0;
+  font-weight: 600;
+}
+
+.silence-form input {
+  font: inherit;
+  padding: 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.silence-form .actions {
+  margin: 0;
+}
+
+.silence-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+}
+
+.silence-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.silence-list button,
+.silence-held .silence-end {
+  padding: 2px 10px;
+}
+
+/* The target page's "Silenced until …" badge and its End button, beside
+   the state pill in the page header. */
+.silence-held {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: var(--space-2) 0 0 var(--space-2);
+}
+
+.badge.silence-badge {
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid var(--degraded);
+  font-weight: 500;
+}
+
+/* Read by a screen reader, not drawn: a heading that names a section whose
+   content already says what it is to a sighted reader. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The home page (home.ts): the health summary, then the problem cards. */
+.home section.summary,
+.home section.problems {
+  margin-bottom: var(--space-5);
+}
+
+/* Summary HUD strip: unified hairline-bordered instrument console bar
+   with oversized Space Grotesk numerals above tracked mono labels. */
+.summary-tiles {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.summary-tile {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 4px;
+  padding: 14px 16px;
+  background: transparent;
+  border-right: 1px solid var(--border);
+}
+
+.summary-tile:last-child {
+  border-right: none;
+}
+
+.summary-tile.summary-total {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.summary-tile.summary-down:not(.zero) {
+  box-shadow: inset 0 2px 0 var(--down);
+  background: radial-gradient(ellipse 90% 70% at 50% 0%, color-mix(in srgb, var(--down) 12%, transparent), transparent 72%);
+}
+
+.summary-tile.summary-degraded:not(.zero) {
+  box-shadow: inset 0 2px 0 var(--degraded);
+  background: radial-gradient(ellipse 90% 70% at 50% 0%, color-mix(in srgb, var(--degraded) 11%, transparent), transparent 72%);
+}
+
+.summary-tile.summary-up:not(.zero) {
+  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--up) 55%, transparent);
+}
+
+.summary-count {
+  grid-column: 1 / -1;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-tile .status-icon {
+  width: 13px;
+  height: 13px;
+  font-size: 9px;
+}
+
+.summary-label {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 900px) {
+  .summary-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .summary-tile {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .summary-tile:nth-child(3n) {
+    border-right: none;
+  }
+
+  .summary-tile:nth-last-child(-n + 3) {
+    border-bottom: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .summary-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .summary-tile:nth-child(3n) {
+    border-right: 1px solid var(--border);
+  }
+
+  .summary-tile:nth-child(2n) {
+    border-right: none;
+  }
+
+  .summary-tile:nth-last-child(-n + 3) {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .summary-tile:nth-last-child(-n + 2) {
+    border-bottom: none;
+  }
+}
+
+/* A zero is dimmed, never hidden, so the row does not jump. Only the icon
+   fades: faded text would fall under the 4.5:1 text ratio, so the count
+   takes --muted like the label, which is held to it. */
+.summary-tile.zero .summary-count {
+  color: var(--muted);
+}
+
+.summary-tile.zero .status-icon {
+  opacity: 0.45;
+}
+
+/* Problem cards share the card grid: as many columns as fit, one on a
+   phone, and never wider than the page. */
+.problem-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: var(--space-4);
+}
+
+/* A problem card is a link: it keeps the card's surface and text colour,
+   not a link's. */
+a.problem-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+  color: var(--fg);
+  text-decoration: none;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+a.problem-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 0 32px -12px color-mix(in srgb, var(--accent) 28%, transparent), var(--shadow-raised);
+}
+
+a.problem-card:hover .problem-name {
+  color: var(--accent);
+}
+
+.problem-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.problem-name {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+  transition: color 0.12s ease;
+}
+
+.problem-cause {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 8px;
+}
+
+/* Cause Verifier verdict chip: sharp tactical badge (neutral/cyan only). */
+.cause-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  line-height: 1.5;
+}
+
+.cause-pill-pending {
+  gap: 6px;
+}
+
+.cause-pill-pending::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+  animation: beacon-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes beacon-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cause-pill-pending::before {
+    animation: none;
+  }
+}
+
+.cause-also-down {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--down) 50%, var(--border-strong));
+  background: var(--surface-2);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+}
+
+.cause-also-down.cause-also-recovered {
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--muted);
+}
+
+/* Diagnostic terminal well: highlights Proxmox/systemd/Docker evidence. */
+.problem-evidence {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.problem-evidence::before {
+  content: "> " / "";
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.problem-metrics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.problem-reason {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* The trend slot keeps its height while its sparkline loads, so cards do
+   not jump; its words (no readings, unavailable) are muted. */
+.problem-trend {
+  min-height: 52px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.sparkline-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+.sparkline-latest {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* A sparkline is a trend, not a verdict: glowing SAIREN cyan, never a state colour. */
+svg.sparkline {
+  display: block;
+  width: 100%;
+  height: 36px;
+  overflow: visible;
+}
+
+.sparkline-fill-top {
+  stop-color: var(--accent);
+  stop-opacity: 0.28;
+}
+
+.sparkline-fill-bottom {
+  stop-color: var(--accent);
+  stop-opacity: 0;
+}
+
+.sparkline-baseline {
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.sparkline-area {
+  stroke: none;
+}
+
+.sparkline-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 55%, transparent));
+  vector-effect: non-scaling-stroke;
+}
+
+.sparkline-dot-halo {
+  fill: var(--accent);
+  opacity: 0.25;
+}
+
+.sparkline-dot {
+  fill: var(--accent);
+  stroke: none;
+}
+
+.all-clear {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border-left: 4px solid var(--up);
+  font-size: var(--text-md);
+}
+
+.all-clear-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.all-clear-sub {
+  color: var(--muted);
+  font-size: var(--text);
+}
+
+.onboarding-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-5);
+}
+
+.onboarding-title {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--text-lg);
+}
+
+.onboarding-desc {
+  margin: 0 0 var(--space-2);
+  max-width: 58ch;
+  color: var(--muted);
+  font-size: var(--text);
+}
+
+/* The home page's timeline, incidents and signals (home.ts): full-width
+   cards under the problem cards, each titled by its own heading, with its
+   own error banner above it. */
+.home section.timeline,
+.home section.incidents,
+.home section.warnings,
+.home section.signals {
+  margin-bottom: var(--space-5);
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.section-head h2 {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+/* Decorative mono section index prefixes (empty alt text for screen readers). */
+#home-timeline-heading::before {
+  content: "01 //" / "";
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+#home-incidents-heading::before {
+  content: "02 //" / "";
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+#home-warnings-heading::before {
+  content: "03 //" / "";
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+#home-signals-heading::before {
+  content: "04 //" / "";
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+/* The timeline: mono target name, razor-sharp 12px telemetry ribbon, and
+   right-aligned 24h uptime % readout. */
+.timeline-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.timeline-row,
+.timeline-tick-row {
+  display: grid;
+  grid-template-columns: minmax(0, 155px) minmax(0, 1fr) 52px;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.timeline-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.timeline-name:hover {
+  color: var(--accent);
+}
+
+.timeline-uptime {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.timeline-uptime-perfect {
+  color: var(--muted);
+}
+
+/* Razor-sharp 12px telemetry ribbon with subtle 3-hour vertical gridlines
+   and a crisp "now" edge marker. */
+.timeline-bar {
+  position: relative;
+  height: 12px;
+  overflow: hidden;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-right: 2px solid var(--fg);
+  border-radius: 2px 0 0 2px;
+}
+
+.timeline-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0,
+    transparent calc(12.5% - 1px),
+    color-mix(in srgb, var(--bg) 55%, transparent) calc(12.5% - 1px),
+    color-mix(in srgb, var(--bg) 55%, transparent) 12.5%
+  );
+  pointer-events: none;
+}
+
+/* Bands are placed by home.ts through the CSSOM (left, width). */
+.band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+/* State colours, as the status icons use them. Not measured shares not yet
+   known's grey, so it is striped as well: BEACON's own gap, not the site's
+   state. */
+.band-up {
+  background: var(--up);
+}
+
+.band-degraded {
+  background: var(--degraded);
+}
+
+.band-down {
+  background: var(--down);
+}
+
+.band-unknown {
+  background: var(--unknown);
+}
+
+.band-unmeasured {
+  background: repeating-linear-gradient(135deg, var(--unmeasured) 0 4px, var(--surface-2) 4px 8px);
+}
+
+.timeline-tick-row {
+  margin-top: var(--space-1);
+}
+
+.timeline-tick-holder {
+  position: relative;
+  height: 18px;
+}
+
+.timeline-ticks {
+  position: absolute;
+  inset: 0;
+}
+
+.timeline-tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A tick at an edge keeps its label inside the bar. */
+.timeline-tick.tick-start {
+  transform: none;
+}
+
+.timeline-tick.tick-end {
+  transform: translateX(-100%);
+}
+
+/* Every 3 h on a wide screen, every 6 h on a phone. */
+.ticks-6h {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .ticks-3h {
+    display: none;
+  }
+
+  .ticks-6h {
+    display: block;
+  }
+
+  .timeline-row,
+  .timeline-tick-row {
+    grid-template-columns: minmax(0, 92px) minmax(0, 1fr) 44px;
+    gap: var(--space-2);
+  }
+}
+
+/* The overview's timeline legend, and the perf phase bar's legend in the
+   same style. */
+.timeline-legend,
+.phase-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.timeline-legend li,
+.phase-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.legend-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+/* Incidents: a row per incident; a BEACON fault is grey text, never a
+   site's colour. */
+.incident-list,
+.home section.signals .signal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.incident-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--space-2);
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.incident-row:first-child,
+.home section.signals .signal-row:first-child {
+  border-top: none;
+}
+
+.incident-title {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.incident-fault .incident-title {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.incident-when {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.incident-reason {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* An incident's cause: verdict pill, correlation tag, primary evidence line,
+   prompt bar for unanswered clean stops, and full raw evidence in Details. */
+.incident-cause {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: var(--text-sm);
+}
+
+.incident-cause-label {
+  font-weight: 600;
+}
+
+.incident-primary-evidence {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.incident-answer {
+  flex-basis: 100%;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.incident-answer-prompt {
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  margin-right: var(--space-1);
+}
+
+.incident-answer .btn {
+  padding: 4px 12px;
+  font-size: 11px;
+}
+
+/* Like a field's error, under the buttons it is about. */
+.incident-answer-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--down);
+}
+
+/* What to do about a cause nothing could be checked for: one muted line
+   under the label, with a link. */
+.incident-cause-hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+}
+
+.incident-details {
+  flex-basis: 100%;
+}
+
+.incident-details > summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.incident-evidence,
+.incident-changes {
+  list-style: none;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Warnings: a row per Degraded check. The icon carries the state; the
+   links and words stay in the text colour, the reason and duration muted. */
+.warning-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.warning-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+
+.warning-row:first-child {
+  border-top: none;
+}
+
+.warning-target {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.warning-metric {
+  overflow-wrap: anywhere;
+}
+
+.warning-reason,
+.warning-duration {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Signals: advisory, in plain text and no state colour. The shared class
+   names (signal-list, signal-row, signal-meta) are scoped to this section:
+   the target page styles its own under .target-body. */
+.signals-note {
+  margin: 0 0 var(--space-3);
+  color: var(--muted);
+}
+
+.home section.signals .signal-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+
+.signal-target {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.signal-summary {
+  overflow-wrap: anywhere;
+}
+
+.home section.signals .signal-meta {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.signals-more {
+  margin-top: var(--space-3);
+}
+
+/* The Reports page (reports.ts): the month picker and CSV button, the
+   retention note, then the report table in its own scrolling box. */
+.report-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.report-note {
+  margin: var(--space-2) 0 var(--space-4);
+  color: var(--muted);
+  font-size: var(--text);
+}
+
+.report-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+}
+
+@media (max-width: 719px) {
+  .report-kpis {
+    grid-template-columns: 1fr;
+  }
+}
+
+.report-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+}
+
+.report-kpi dt {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.report-kpi dd {
+  margin: 0;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-card {
+  padding: var(--space-3) var(--space-4);
+}
+
+.report-uptime-bar {
+  display: inline-block;
+  width: 44px;
+  height: 5px;
+  margin-right: var(--space-2);
+  border-radius: 999px;
+  background: var(--surface-2);
+  vertical-align: middle;
+  overflow: hidden;
+}
+
+.report-uptime-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.reports .banner .btn {
+  margin-left: var(--space-2);
+}
+
+.report-table {
+  min-width: 640px;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-table caption {
+  padding: var(--space-2) 0;
+  text-align: left;
+  color: var(--muted);
+  font-size: var(--text);
+}
+
+.report-table th,
+.report-table td {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.report-table th:first-child {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.report-table thead th,
+.history-table thead th {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.report-table tbody th {
+  font-weight: 600;
+}
+
+/* A metric row sits under its target, indented and lighter. */
+.report-metrics th {
+  padding-left: var(--space-5);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.report-metrics td {
+  color: var(--muted);
+}
+
+/* The target's disclosure: its name, with a marker that turns when open. */
+.disclosure {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.disclosure::before {
+  content: "\25B8";
+  display: inline-block;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.disclosure[aria-expanded="true"]::before {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disclosure::before {
+    transition: none;
+  }
+}
+
+/* Print gives the report alone: no sidebar, topbar, picker or buttons, the
+   table at full width, and every target's metric rows shown. A target's
+   name stays, as plain text. */
+@media print {
+  .app-shell {
+    display: block;
+  }
+
+  .sidebar,
+  .topbar,
+  .skip-link,
+  #report-month,
+  .report-controls,
+  #screen .btn {
+    display: none !important;
+  }
+
+  main {
+    max-width: none;
+    padding: 0;
+  }
+
+  .table-scroll {
+    overflow: visible;
+  }
+
+  .report-table {
+    min-width: 0;
+  }
+
+  .disclosure::before {
+    display: none;
+  }
+
+  .report-table [id$="-metrics"] {
+    display: table-row-group !important;
+  }
+}

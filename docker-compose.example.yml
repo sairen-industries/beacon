@@ -1,0 +1,53 @@
+services:
+  beacon:
+    image: ghcr.io/sairen-industries/beacon:latest
+    restart: unless-stopped
+    environment:
+      RUST_LOG: info
+      # A token is required here: without one BEACON binds 127.0.0.1:8080
+      # *inside the container*, which Docker's port forwarding cannot reach at
+      # all -- "-p 8080:8080" would publish a port nothing is listening on
+      # from the outside. Setting a token makes BEACON bind 0.0.0.0:8080 and
+      # requires this token as a bearer token on every /api/* request except
+      # /api/health and /api/ready, the two unauthenticated paths (they carry
+      # no detail), which is what makes 0.0.0.0 safe to publish. Change this
+      # value before you `docker compose up`.
+      # An empty value counts as unset, so `${BEACON_API_TOKEN}` with no
+      # value leaves BEACON on loopback inside the container, unreachable
+      # through the published port. Use a long random value, for example
+      # the output of `openssl rand -hex 32`.
+      BEACON_API_TOKEN: ${BEACON_API_TOKEN:?Set BEACON_API_TOKEN before starting}
+      # Optional: a second token that unlocks /metrics and nothing else, so a
+      # Prometheus scraper never holds the API token. Without it, /metrics
+      # takes the API token. See docs/monitoring-beacon.md.
+      # BEACON_METRICS_TOKEN: change-me-too
+    ports:
+      - "8080:8080"
+    # Docker's default json-file log driver never rotates, and BEACON logs
+    # one line per probe: about 12 MB a day for ten web targets, forever.
+    # This caps the log at five 20 MB files, about a week at that size.
+    # Probe results, state changes and alerts are in the database either
+    # way; the log is for diagnosing BEACON itself. See
+    # docs/monitoring-beacon.md, "Logs".
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    volumes:
+      # The *directory* is mounted, not just beacon.toml: a config write does
+      # a temp-file-then-rename in the same directory as beacon.toml, which
+      # needs the directory itself to be writable inside the container, not
+      # only the file. Docker cannot make a bind-mounted file's parent
+      # directory writable by mounting only that file, so mounting just
+      # beacon.toml here would let the GUI read settings but fail every write
+      # with a permission error. See README.md, "Quick start", for the
+      # ownership `./config` needs so the container's non-root user can write
+      # to it. A named volume works out of the box because the image
+      # pre-creates /etc/beacon owned by nonroot.
+      - beacon-config:/etc/beacon
+      - beacon-data:/var/lib/beacon
+
+volumes:
+  beacon-config:
+  beacon-data:
