@@ -96,6 +96,7 @@ count = 2
         CONFIGURED_PLUGIN_IDS,
         &PluginDeps {
             checkins: Arc::new(StoreCheckIns::new(Arc::clone(&store), chrono::Utc::now())),
+            proxmox: None,
         },
     )
     .unwrap();
@@ -209,6 +210,7 @@ url = "{url}"
         CONFIGURED_PLUGIN_IDS,
         &PluginDeps {
             checkins: Arc::new(StoreCheckIns::new(Arc::clone(&store), chrono::Utc::now())),
+            proxmox: None,
         },
     )
     .unwrap();
@@ -229,6 +231,7 @@ url = "{url}"
         config_path: config_path.clone(),
         plugins: Arc::new(plugins),
         metrics_token: None,
+        display_token: None,
         retention: beacon_core::config::StoreSection::default().retention,
     };
 

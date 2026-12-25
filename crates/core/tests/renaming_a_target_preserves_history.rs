@@ -210,6 +210,7 @@ async fn renaming_a_target_preserves_history_uptime_reports_silences_and_inciden
         config_path,
         plugins: Arc::new(vec![Arc::new(StubPlugin)]),
         metrics_token: None,
+        display_token: None,
         retention: beacon_core::config::StoreSection::default().retention,
     };
 

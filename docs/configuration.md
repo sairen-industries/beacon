@@ -106,6 +106,12 @@ verifier](cause-verifier.md#targetscope-what-stands-behind-a-target)"),
 and `[evidence.proxmox]` (see "[The Proxmox
 source](cause-verifier.md#the-proxmox-source)").
 
+`[target.scope]` accepts `guest = "<node>/<ct|vm>/<vmid>"` or `node = "<node>"`
+(set only one of them), plus `exporter`, `units` and `containers`. A `guest`
+or `node` scope also supplies live host `cpu`, `memory` and `disk_space`
+telemetry from Proxmox when no `[target.settings.host.exporter] url` is set;
+an exporter URL always takes precedence (see "[Host resources](host.md#zero-agent-proxmox-hosts--guests)").
+
 Each metric can be tuned per target under `[target.settings.<plugin-id>.<metric-id>]`,
 independent of that target's top-level fields. For example, `web-vitals`'s
 `tls` metric reads its own thresholds this way:
@@ -492,4 +498,7 @@ logs a warning at startup and the value is ignored -- edit `beacon.toml`
 instead.
 
 `RUST_LOG` controls log filtering (default `info`; see "[Logs](monitoring-beacon.md#logs)"); `BEACON_CONFIG` sets the
-config path in place of `--config`.
+config path in place of `--config`; `BEACON_LISTEN` (`--listen`) overrides the bind address; `BEACON_API_TOKEN` (`--api-token`) gates the API and enables non-loopback listening;
+`BEACON_METRICS_TOKEN` (`--metrics-token`) unlocks `/metrics` only; `BEACON_DISPLAY_TOKEN` (`--display-token`)
+unlocks only the read-only `GET` endpoints used by `#/display` (see "[Always-on display](web-interface.md#always-on-display-display)");
+and `BEACON_PROXMOX_TOKEN` (`--proxmox-token`) supplies the read-only `PVEAuditor` API token for `[evidence.proxmox]` (see "[The Proxmox source](cause-verifier.md#the-proxmox-source)").

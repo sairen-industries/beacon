@@ -51,6 +51,7 @@ fn state_with_config(contents: &str) -> (AppState, PathBuf, tempfile::TempDir) {
         config_path: path.clone(),
         plugins: Arc::new(Vec::new()),
         metrics_token: None,
+        display_token: None,
         retention: beacon_core::config::StoreSection::default().retention,
     };
     (state, path, dir)

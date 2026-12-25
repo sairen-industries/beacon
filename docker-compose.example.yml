@@ -21,6 +21,17 @@ services:
       # Prometheus scraper never holds the API token. Without it, /metrics
       # takes the API token. See docs/monitoring-beacon.md.
       # BEACON_METRICS_TOKEN: change-me-too
+      # Optional: a read-only token for always-on wall/kiosk screens (#/display).
+      # Unlocks only GET on status, incidents, timeline, uptime, silences, and
+      # target series/uptime — never settings, target configs, /metrics, or
+      # any write endpoint. See docs/web-interface.md.
+      # BEACON_DISPLAY_TOKEN: change-me-display
+      # Optional: read-only Proxmox PVEAuditor API token
+      # (`user@realm!tokenid=secret`) for deterministic Proxmox cause
+      # verification and zero-agent node/guest CPU, RAM and disk telemetry.
+      # Used together with `[evidence.proxmox]` in beacon.toml. See
+      # docs/cause-verifier.md and docs/host.md.
+      # BEACON_PROXMOX_TOKEN: beacon@pve!diag=change-me-proxmox
     ports:
       - "8080:8080"
     # Docker's default json-file log driver never rotates, and BEACON logs
@@ -47,6 +58,28 @@ services:
       # pre-creates /etc/beacon owned by nonroot.
       - beacon-config:/etc/beacon
       - beacon-data:/var/lib/beacon
+
+  # Optional: scrape the Linux Docker host itself for CPU, RAM, Disk, Disk I/O
+  # and disk fill forecasting without installing packages on the host or
+  # exposing port 9100 to your network.
+  # Start with: docker compose --profile host-metrics up -d
+  # Then add a Host target in BEACON with host `node-exporter` and exporter
+  # URL `http://node-exporter:9100/metrics`.
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    profiles: ["host-metrics"]
+    restart: unless-stopped
+    read_only: true
+    pid: host
+    command:
+      - "--path.procfs=/host/proc"
+      - "--path.sysfs=/host/sys"
+      - "--path.rootfs=/host/root"
+      - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc|run|var/lib/docker/.+|var/lib/containerd/.+)($$|/)"
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro,rslave
 
 volumes:
   beacon-config:

@@ -3,8 +3,7 @@
 Copy this directory to `crates/plugin-<name>/`, rename the package, and work
 through the checklist. Copy-and-rename rather than codegen: a `match` arm in
 `crates/beacon/src/wiring.rs` is clearer, compile-time checked and greppable
-than a registry framework — see `docs/adding-a-collector.md`'s "Registry: a
-match, not a codegen system" for why that lesson from v0 still applies.
+than a registry framework.
 
 This directory is itself a real, compiling, tested crate (`beacon-plugin-template`),
 not documentation about a plugin. It is a workspace member in the root

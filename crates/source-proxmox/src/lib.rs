@@ -17,12 +17,15 @@
 mod api;
 pub mod config;
 
+use std::collections::HashMap;
 use std::fmt;
-use std::time::Instant;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use beacon_core::diagnosis::{ChangeAction, ChangeEvent, Fact, GuestKind, ScopeItem};
 use beacon_core::evidence::{ChangeSource, FactSource, SourceContext, SourceError};
+use beacon_core::proxmox_telemetry::{ProxmoxSnapshot, ProxmoxTelemetry};
 use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::api::{Api, TaskRow};
@@ -61,10 +64,22 @@ impl fmt::Debug for ProxmoxToken {
     }
 }
 
+/// How long one telemetry reading is shared across metrics.
+const TELEMETRY_TTL: Duration = Duration::from_secs(10);
+
+/// One cached telemetry reading and when it was fetched.
+#[derive(Debug, Clone)]
+struct CachedSnapshot {
+    fetched_at: Instant,
+    snapshot: ProxmoxSnapshot,
+}
+
 /// Reads one Proxmox's guests.
 pub struct ProxmoxSource {
     config: ProxmoxConfig,
     api: Api,
+    /// Per guest/node slot so concurrent metric probes share one GET.
+    telemetry_cache: Mutex<HashMap<String, Arc<tokio::sync::Mutex<Option<CachedSnapshot>>>>>,
 }
 
 impl fmt::Debug for ProxmoxSource {
@@ -82,7 +97,42 @@ impl ProxmoxSource {
     /// never falls back to trusting the system's.
     pub fn new(config: ProxmoxConfig, token: ProxmoxToken) -> Result<Self, String> {
         let api = Api::new(&config, &token)?;
-        Ok(Self { config, api })
+        Ok(Self {
+            config,
+            api,
+            telemetry_cache: Mutex::new(HashMap::new()),
+        })
+    }
+
+    /// One telemetry reading per key, shared for `TELEMETRY_TTL`.
+    async fn cached_snapshot(
+        &self,
+        key: String,
+        fetch: impl std::future::Future<Output = Result<ProxmoxSnapshot, SourceError>>,
+    ) -> Result<ProxmoxSnapshot, String> {
+        let slot = {
+            let mut cache = self
+                .telemetry_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            Arc::clone(
+                cache
+                    .entry(key)
+                    .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(None))),
+            )
+        };
+        let mut guard = slot.lock().await;
+        if let Some(cached) = guard.as_ref() {
+            if cached.fetched_at.elapsed() < TELEMETRY_TTL {
+                return Ok(cached.snapshot.clone());
+            }
+        }
+        let snapshot = fetch.await.map_err(|e| e.0)?;
+        *guard = Some(CachedSnapshot {
+            fetched_at: Instant::now(),
+            snapshot: snapshot.clone(),
+        });
+        Ok(snapshot)
     }
 
     /// Every OK start/stop/shutdown/reboot/migrate task in the guest's
@@ -175,6 +225,70 @@ fn last_start_task(events: &[ChangeEvent]) -> Option<DateTime<Utc>> {
         .filter(|e| e.action == ChangeAction::Start)
         .map(|e| e.at)
         .max()
+}
+
+#[async_trait]
+impl ProxmoxTelemetry for ProxmoxSource {
+    async fn read_guest(
+        &self,
+        node: &str,
+        kind: GuestKind,
+        vmid: u32,
+    ) -> Result<ProxmoxSnapshot, String> {
+        let key = format!("guest:{node}:{}:{vmid}", kind.tag());
+        self.cached_snapshot(key, async {
+            let began = Instant::now();
+            let label = label(kind, vmid);
+            let what = format!("the status of {label} on {node}");
+            let deadline = self.api.deadline();
+            let status = self.api.status(node, kind, vmid, &what, deadline).await?;
+            let running = status.status == "running";
+            let cpu_pct = status
+                .cpu
+                .filter(|c| c.is_finite())
+                .map(|c| (c * 100.0).clamp(0.0, 100.0));
+            let disk_total_bytes = status.maxdisk.filter(|&d| d > 0);
+            let disk_used_bytes = disk_total_bytes.and(status.disk);
+            Ok(ProxmoxSnapshot {
+                at: Utc::now(),
+                took: began.elapsed(),
+                running,
+                cpu_pct,
+                mem_used_bytes: status.mem,
+                mem_total_bytes: status.maxmem,
+                disk_used_bytes,
+                disk_total_bytes,
+                label,
+            })
+        })
+        .await
+    }
+
+    async fn read_node(&self, node: &str) -> Result<ProxmoxSnapshot, String> {
+        let key = format!("node:{node}");
+        self.cached_snapshot(key, async {
+            let began = Instant::now();
+            let what = format!("the status of node {node}");
+            let deadline = self.api.deadline();
+            let status = self.api.node_status(node, &what, deadline).await?;
+            let cpu_pct = status
+                .cpu
+                .filter(|c| c.is_finite())
+                .map(|c| (c * 100.0).clamp(0.0, 100.0));
+            Ok(ProxmoxSnapshot {
+                at: Utc::now(),
+                took: began.elapsed(),
+                running: true,
+                cpu_pct,
+                mem_used_bytes: status.memory.as_ref().map(|m| m.used),
+                mem_total_bytes: status.memory.as_ref().map(|m| m.total),
+                disk_used_bytes: status.rootfs.as_ref().map(|r| r.used),
+                disk_total_bytes: status.rootfs.as_ref().map(|r| r.total),
+                label: node.to_string(),
+            })
+        })
+        .await
+    }
 }
 
 #[async_trait]

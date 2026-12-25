@@ -78,6 +78,7 @@ fn state() -> (tempfile::TempDir, AppState) {
         config_path: path,
         plugins: Arc::new(Vec::new()),
         metrics_token: None,
+        display_token: None,
         retention: beacon_core::config::StoreSection::default().retention,
     };
     (dir, state)

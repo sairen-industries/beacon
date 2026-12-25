@@ -83,6 +83,7 @@ async fn an_uptime_outage_reaches_the_webhook_with_its_own_headline() {
         CONFIGURED_PLUGIN_IDS,
         &PluginDeps {
             checkins: Arc::new(StoreCheckIns::new(Arc::clone(&store), chrono::Utc::now())),
+            proxmox: None,
         },
     )
     .unwrap();

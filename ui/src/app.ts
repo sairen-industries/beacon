@@ -23,6 +23,7 @@
 import { api, endScreenReads } from "./api";
 import { createAppNotices } from "./app-notices";
 import { withAuth } from "./auth";
+import { renderDisplay } from "./display";
 import { renderHome } from "./home";
 import { parseHash } from "./lib/deeplink";
 import { createPoller, type Poller, type PollState } from "./lib/poll";
@@ -126,24 +127,31 @@ export function renderApp(root: HTMLElement): () => void {
 
     route = "overview";
     currentTarget = null;
-    if (segments[0] === "settings") {
-      route = "settings";
-      renderSettings(screen);
-    } else if (segments[0] === "reports") {
-      route = "reports";
-      stopScreen = renderReports(screen);
-    } else if (segments[0] === "targets" && segments[1] === "new") {
-      route = "new";
-      renderTargetForm(screen);
-    } else if (segments[0] === "targets" && segments.length >= 2) {
-      route = "target";
-      currentTarget = segments[1];
-      if (segments[2] === "edit") renderTargetForm(screen, segments[1]);
-      else stopScreen = renderTargetDetail(screen, segments[1], metric);
+    if (segments[0] === "display" || segments[0] === "wall") {
+      route = "display";
+      shell.classList.add("app-shell--display");
+      stopScreen = renderDisplay(screen, poller);
     } else {
-      // The home screen, and the fallback for an unknown route rather than
-      // a blank pane.
-      stopScreen = renderHome(screen, poller);
+      shell.classList.remove("app-shell--display");
+      if (segments[0] === "settings") {
+        route = "settings";
+        renderSettings(screen);
+      } else if (segments[0] === "reports") {
+        route = "reports";
+        stopScreen = renderReports(screen);
+      } else if (segments[0] === "targets" && segments[1] === "new") {
+        route = "new";
+        renderTargetForm(screen);
+      } else if (segments[0] === "targets" && segments.length >= 2) {
+        route = "target";
+        currentTarget = segments[1];
+        if (segments[2] === "edit") renderTargetForm(screen, segments[1]);
+        else stopScreen = renderTargetDetail(screen, segments[1], metric);
+      } else {
+        // The home screen, and the fallback for an unknown route rather than
+        // a blank pane.
+        stopScreen = renderHome(screen, poller);
+      }
     }
     main.dataset.route = route;
     sidebar.update(state, currentTarget, route);

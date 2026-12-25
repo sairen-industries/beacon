@@ -20,6 +20,7 @@ pub mod ui;
 use std::sync::Arc;
 
 use beacon_core::plugin::{Analyst, Metric, Plugin, UiManifest};
+use beacon_core::proxmox_telemetry::ProxmoxTelemetry;
 
 /// Host checks. Builds its metrics once and hands the same instances out
 /// on every [`Plugin::metrics`] call, as the other plugins do.
@@ -30,14 +31,29 @@ pub struct HostPlugin {
 
 impl HostPlugin {
     pub fn new() -> Self {
+        Self::with_proxmox(None)
+    }
+
+    /// Build the host plugin with optional Proxmox telemetry for targets
+    /// linked to a Proxmox guest or node and without an exporter URL.
+    pub fn with_proxmox(proxmox: Option<Arc<dyn ProxmoxTelemetry>>) -> Self {
         let scraper = Arc::new(scrape::Scraper::new());
         Self {
             evidence: Arc::new(evidence::HostEvidence::new(scraper.clone())),
             metrics: vec![
                 Arc::new(metrics::exporter::ExporterMetric::new(scraper.clone())),
-                Arc::new(metrics::cpu::CpuMetric::new(scraper.clone())),
-                Arc::new(metrics::memory::MemoryMetric::new(scraper.clone())),
-                Arc::new(metrics::disk_space::DiskSpaceMetric::new(scraper.clone())),
+                Arc::new(metrics::cpu::CpuMetric::with_proxmox(
+                    scraper.clone(),
+                    proxmox.clone(),
+                )),
+                Arc::new(metrics::memory::MemoryMetric::with_proxmox(
+                    scraper.clone(),
+                    proxmox.clone(),
+                )),
+                Arc::new(metrics::disk_space::DiskSpaceMetric::with_proxmox(
+                    scraper.clone(),
+                    proxmox.clone(),
+                )),
                 Arc::new(metrics::disk_io::DiskIoMetric::new(scraper.clone())),
                 Arc::new(metrics::service::ServiceMetric::new(scraper.clone())),
                 Arc::new(metrics::traffic::TrafficMetric::new(scraper)),

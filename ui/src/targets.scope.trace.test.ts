@@ -21,7 +21,7 @@ import { renderApp } from "./app";
 const NOW = Date.parse("2026-11-11T12:00:00Z");
 
 /// The one PUT body the form sends. The same string is in the Rust test.
-const BODY = `{"name":"app02","scope":{"guest":"pve1/ct/101","exporter":"media-ct","units":["media.service"],"containers":[]}}`;
+const BODY = `{"name":"app02","scope":{"guest":"pve1/ct/101","node":null,"exporter":"media-ct","units":["media.service"],"containers":[]}}`;
 
 /// The server's answer when no target is named media-ct. The same string
 /// is in the Rust test.
@@ -63,7 +63,7 @@ function app02Config(): TargetConfigView {
     recovery_threshold: null,
     degraded_threshold: null,
     alert_cooldown: null,
-    scope: { guest: "pve1/ct/101", exporter: null, units: [], containers: [] },
+    scope: { guest: "pve1/ct/101", node: null, exporter: null, units: [], containers: [] },
     settings: {},
   };
 }

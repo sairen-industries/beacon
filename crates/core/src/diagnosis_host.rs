@@ -852,7 +852,7 @@ async fn gather(
 fn exporter_of(item: &ScopeItem, targets: &[Target]) -> Option<Target> {
     let exporter = match item {
         ScopeItem::Unit { exporter, .. } | ScopeItem::Container { exporter, .. } => exporter,
-        ScopeItem::Guest { .. } => return None,
+        ScopeItem::Guest { .. } | ScopeItem::Node { .. } => return None,
     };
     targets.iter().find(|t| t.id == *exporter).cloned()
 }

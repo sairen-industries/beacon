@@ -23,6 +23,7 @@ use axum::Router;
 use beacon_core::diagnosis::{ChangeAction, ChangeEvent, Fact, GuestKind, ScopeItem};
 use beacon_core::domain::TargetId;
 use beacon_core::evidence::{ChangeSource, FactSource, SourceContext};
+use beacon_core::proxmox_telemetry::ProxmoxTelemetry;
 use beacon_source_proxmox::{ProxmoxConfig, ProxmoxSource, ProxmoxToken, SOURCE_ID};
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
@@ -75,6 +76,7 @@ struct Seen {
 struct Fake {
     tasks: Value,
     status: Value,
+    node_status: Value,
     answer: Answer,
     /// How long it waits before answering each request.
     delay: Duration,
@@ -141,6 +143,18 @@ async fn status(
     fake.reply(&headers, &body)
 }
 
+async fn node_status(
+    State(fake): State<Fake>,
+    Path(node): Path<String>,
+    RawQuery(query): RawQuery,
+    headers: HeaderMap,
+) -> Response {
+    fake.record(format!("/api2/json/nodes/{node}/status"), query, &headers);
+    tokio::time::sleep(fake.delay).await;
+    let body = json!({ "data": fake.node_status });
+    fake.reply(&headers, &body)
+}
+
 /// A fake Proxmox answering `tasks` and `status` as configured. Returns its
 /// base URL and what it saw.
 async fn fake_proxmox(
@@ -162,6 +176,7 @@ async fn slow_fake_proxmox(
     let fake = Fake {
         tasks: tasks_data,
         status: status_data,
+        node_status: json!({}),
         answer,
         delay,
         seen: seen.clone(),
@@ -172,6 +187,38 @@ async fn slow_fake_proxmox(
             "/api2/json/nodes/{node}/{kind}/{vmid}/status/current",
             get(status),
         )
+        .route("/api2/json/nodes/{node}/status", get(node_status))
+        .with_state(fake);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    (format!("http://{addr}").parse().unwrap(), seen)
+}
+
+/// A fake Proxmox with node status configured too.
+async fn fake_proxmox_node(
+    status_data: Value,
+    node_status_data: Value,
+    answer: Answer,
+) -> (url::Url, Arc<Mutex<Vec<Seen>>>) {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let fake = Fake {
+        tasks: json!([]),
+        status: status_data,
+        node_status: node_status_data,
+        answer,
+        delay: Duration::ZERO,
+        seen: seen.clone(),
+    };
+    let app = Router::new()
+        .route("/api2/json/nodes/{node}/tasks", get(tasks))
+        .route(
+            "/api2/json/nodes/{node}/{kind}/{vmid}/status/current",
+            get(status),
+        )
+        .route("/api2/json/nodes/{node}/status", get(node_status))
         .with_state(fake);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -800,4 +847,107 @@ async fn a_ca_file_without_a_certificate_is_refused() {
         ProxmoxToken::parse(TOKEN).unwrap(),
     );
     assert!(missing.is_err(), "a missing ca_file is refused");
+}
+
+#[tokio::test]
+async fn telemetry_reads_running_ct_stopped_ct_and_qemu_without_disk() {
+    let running_ct = json!({
+        "status": "running", "uptime": 120,
+        "cpu": 0.25, "mem": 1_073_741_824_u64, "maxmem": 4_294_967_296_u64,
+        "disk": 2_147_483_648_u64, "maxdisk": 8_589_934_592_u64,
+    });
+    let (url, _seen) = fake_proxmox_node(running_ct, json!({}), Answer::Json).await;
+    let src = source(url);
+    let snap = src.read_guest("pve1", GuestKind::Ct, 101).await.unwrap();
+    assert!(snap.running);
+    assert_eq!(snap.label, "CT 101");
+    assert_eq!(snap.cpu_pct, Some(25.0));
+    assert_eq!(snap.mem_used_bytes, Some(1_073_741_824));
+    assert_eq!(snap.mem_total_bytes, Some(4_294_967_296));
+    assert_eq!(snap.disk_used_bytes, Some(2_147_483_648));
+    assert_eq!(snap.disk_total_bytes, Some(8_589_934_592));
+
+    let stopped_ct = json!({
+        "status": "stopped", "uptime": 0,
+        "cpu": 0.0, "mem": 0_u64, "maxmem": 4_294_967_296_u64,
+        "disk": 0_u64, "maxdisk": 8_589_934_592_u64,
+    });
+    let (url, _seen) = fake_proxmox_node(stopped_ct, json!({}), Answer::Json).await;
+    let src = source(url);
+    let snap = src.read_guest("pve1", GuestKind::Ct, 102).await.unwrap();
+    assert!(!snap.running);
+    assert_eq!(snap.label, "CT 102");
+
+    let qemu_no_disk = json!({
+        "status": "running", "uptime": 60,
+        "cpu": 0.5, "mem": 2_147_483_648_u64, "maxmem": 8_589_934_592_u64,
+        "disk": 0_u64, "maxdisk": 0_u64,
+    });
+    let (url, _seen) = fake_proxmox_node(qemu_no_disk, json!({}), Answer::Json).await;
+    let src = source(url);
+    let snap = src.read_guest("pve1", GuestKind::Vm, 100).await.unwrap();
+    assert!(snap.running);
+    assert_eq!(snap.label, "VM 100");
+    assert_eq!(snap.disk_total_bytes, None);
+    assert_eq!(snap.disk_used_bytes, None);
+}
+
+#[tokio::test]
+async fn telemetry_reads_node_status() {
+    let node_status = json!({
+        "cpu": 0.125,
+        "memory": { "used": 4_294_967_296_u64, "total": 17_179_869_184_u64 },
+        "rootfs": { "used": 10_737_418_240_u64, "total": 107_374_182_400_u64 },
+    });
+    let (url, seen) = fake_proxmox_node(json!({}), node_status, Answer::Json).await;
+    let src = source(url);
+    let snap = src.read_node("pve1").await.unwrap();
+    assert!(snap.running);
+    assert_eq!(snap.label, "pve1");
+    assert_eq!(snap.cpu_pct, Some(12.5));
+    assert_eq!(snap.mem_used_bytes, Some(4_294_967_296));
+    assert_eq!(snap.mem_total_bytes, Some(17_179_869_184));
+    assert_eq!(snap.disk_used_bytes, Some(10_737_418_240));
+    assert_eq!(snap.disk_total_bytes, Some(107_374_182_400));
+    let seen = seen.lock().unwrap().clone();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].path, "/api2/json/nodes/pve1/status");
+}
+
+#[tokio::test]
+async fn telemetry_shares_one_get_across_concurrent_reads() {
+    let running_ct = json!({
+        "status": "running", "uptime": 120,
+        "cpu": 0.25, "mem": 1_u64, "maxmem": 2_u64,
+        "disk": 1_u64, "maxdisk": 2_u64,
+    });
+    let (url, seen) = fake_proxmox_node(running_ct, json!({}), Answer::Json).await;
+    let src = Arc::new(source(url));
+    let (a, b, c) = tokio::join!(
+        src.read_guest("pve1", GuestKind::Ct, 101),
+        src.read_guest("pve1", GuestKind::Ct, 101),
+        src.read_guest("pve1", GuestKind::Ct, 101),
+    );
+    assert!(a.is_ok() && b.is_ok() && c.is_ok());
+    let seen = seen.lock().unwrap().clone();
+    let reads = seen
+        .iter()
+        .filter(|s| s.path == "/api2/json/nodes/pve1/lxc/101/status/current")
+        .count();
+    assert_eq!(reads, 1, "three concurrent reads share one GET: {seen:?}");
+}
+
+#[tokio::test]
+async fn telemetry_errors_name_the_cause_and_never_leak_the_token() {
+    for (answer, names) in [
+        (Answer::Status(401), "401"),
+        (Answer::Status(403), "403"),
+        (Answer::NotJson, "JSON"),
+    ] {
+        let (url, _seen) = fake_proxmox_node(json!({}), json!({}), answer).await;
+        let src = source(url);
+        let err = src.read_node("pve1").await.unwrap_err();
+        assert!(err.contains(names), "{names}: {err}");
+        assert!(!err.contains(SECRET) && !err.contains(TOKEN), "{err}");
+    }
 }

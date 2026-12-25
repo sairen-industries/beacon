@@ -143,12 +143,14 @@ follow_redirects = 1
 # Host resources: CPU, memory, disk space (with a fill forecast), disk busy
 # time, named services and HTTP traffic, read from a Prometheus exporter the
 # host already runs -- node_exporter (port 9100) on Linux or macOS, or
-# windows_exporter (port 9182) on Windows. BEACON installs no agent of its
-# own. Nothing here runs until [target.settings.host.exporter] sets `url`:
-# that is the opt-in. The blocks can sit under any host target, such as
-# orders-db above, or under one of their own as here. The url carries no
-# username or password (exporter authentication is not supported), so keep
-# the exporter's port reachable from BEACON only. See docs/host.md.
+# windows_exporter (port 9182) on Windows -- or zero-agent CPU, memory and disk
+# space from Proxmox for any target carrying a Proxmox `guest` or `node` scope
+# when [evidence.proxmox] is configured. BEACON installs no agent of its own.
+# Exporter checks opt in when [target.settings.host.exporter] sets `url` (which
+# always takes precedence over Proxmox). The blocks can sit under any host
+# target, such as orders-db above, or under one of their own as here. The url
+# carries no username or password (exporter authentication is not supported),
+# so keep the exporter's port reachable from BEACON only. See docs/host.md.
 # [[target]]
 # name = "db-server"
 # host = "db.internal"
@@ -235,15 +237,17 @@ follow_redirects = 1
 # docs/cause-verifier.md.
 # The target's edit form sets it too: Advanced, "What stands behind it".
 # [target.scope]
-# guest      = "pve1/ct/102"        # Proxmox guest, <node>/<ct|vm>/<vmid>; needs [evidence.proxmox]
-# exporter   = "db-server"         # the NAME of the host target whose exporter reports units and containers
-# units      = ["media.service"] # systemd units there (node_exporter --collector.systemd)
-# containers = ["media"]         # Docker containers there (contrib/docker-facts)
+# guest      = "pve1/ct/102"        # Proxmox guest, <node>/<ct|vm>/<vmid>; cause verification + host telemetry
+# node       = "pve1"               # Proxmox node name; host telemetry only (set guest OR node, not both)
+# exporter   = "db-server"          # the NAME of the host target whose exporter reports units and containers
+# units      = ["media.service"]    # systemd units there (node_exporter --collector.systemd)
+# containers = ["media"]            # Docker containers there (contrib/docker-facts)
 
-# Where Proxmox is, for `guest` scopes. Read-only: create a PVEAuditor
-# token on pve (docs/cause-verifier.md) and set it as the environment
-# variable BEACON_PROXMOX_TOKEN=user@realm!tokenid=secret, never here.
-# Without both this table and the token, Proxmox evidence is off.
+# Where Proxmox is, for `guest` / `node` scopes (cause verification and
+# zero-agent CPU/RAM/disk telemetry). Read-only: create a PVEAuditor token on
+# pve (docs/cause-verifier.md) and set it as the environment variable
+# BEACON_PROXMOX_TOKEN=user@realm!tokenid=secret, never here. Without both this
+# table and the token, Proxmox evidence and telemetry are off.
 # [evidence.proxmox]
 # url     = "https://pve.example.com:8006"
 # ca_file = "/etc/beacon/pve-root-ca.pem"  # copy of pve's /etc/pve/pve-root-ca.pem; the only CA trusted

@@ -116,6 +116,7 @@ interval = "200ms"
         config_path: path.clone(),
         plugins: Arc::new(plugins),
         metrics_token: None,
+        display_token: None,
         retention: beacon_core::config::StoreSection::default().retention,
     };
     Rig {
@@ -280,6 +281,7 @@ interval = "200ms"
                 store.clone() as Arc<dyn Store>,
                 chrono::Utc::now(),
             )),
+            proxmox: None,
         },
     )
     .unwrap();
@@ -300,6 +302,7 @@ interval = "200ms"
         config_path: path.clone(),
         plugins: Arc::new(plugins),
         metrics_token: None,
+        display_token: None,
         retention: beacon_core::config::StoreSection::default().retention,
     };
     let before = std::fs::read(&path).unwrap();

@@ -24,7 +24,9 @@ use crate::api::status::{
     HistoryEntry, MetricStatus, SampleView, SeriesPointView, SeriesResponse, SignalEntry,
     TargetConfig, TargetStatus, UptimeEntry, UptimeWindow, UptimeWindows,
 };
-use crate::api::targets::{ScopeFields, TargetConfigView, TargetInput};
+use crate::api::targets::{
+    DetectedExporterPlatform, ExporterProbeResponse, ScopeFields, TargetConfigView, TargetInput,
+};
 use crate::api::uptime::{TargetUptime, UptimeSpan};
 use crate::domain::AnalystStatus;
 use crate::plugin::{FieldKind, SettingsField, UiManifest, Unit};
@@ -85,6 +87,8 @@ pub fn render() -> String {
         decl::<TargetInput>(&cfg),
         decl::<TargetConfigView>(&cfg),
         decl::<ScopeFields>(&cfg),
+        decl::<DetectedExporterPlatform>(&cfg),
+        decl::<ExporterProbeResponse>(&cfg),
         decl::<UiManifest>(&cfg),
         decl::<SettingsField>(&cfg),
         decl::<FieldKind>(&cfg),

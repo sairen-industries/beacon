@@ -1636,13 +1636,20 @@ function fieldErrorFor(id: string): string | null {
   return error !== null && shown(error) ? error.textContent : null;
 }
 
-/// The ids of the four "What stands behind it" inputs, in form order.
-const SCOPE_IDS = ["field-scope-guest", "field-scope-exporter", "field-scope-units", "field-scope-containers"];
+/// The ids of the five "What stands behind it" inputs, in form order.
+const SCOPE_IDS = [
+  "field-scope-guest",
+  "field-scope-node",
+  "field-scope-exporter",
+  "field-scope-units",
+  "field-scope-containers",
+];
 
 /// What stands behind "db": a container on pve, and a unit and a container
 /// its host target's exporter reports.
 const DB_SCOPE: ScopeFields = {
   guest: "pve1/ct/101",
+  node: null,
   exporter: "media-ct",
   units: ["media.service"],
   containers: ["media"],
@@ -1658,7 +1665,7 @@ function scopeGroup(): HTMLElement {
 }
 
 describe("the target form's What stands behind it", () => {
-  it("the_group_sits_in_advanced_with_four_labelled_fields", async () => {
+  it("the_group_sits_in_advanced_with_five_labelled_fields", async () => {
     formApi(dbConfig());
     await openForm("#/targets/db/edit");
 
@@ -1668,6 +1675,7 @@ describe("the target form's What stands behind it", () => {
     expect(Array.from(group.querySelectorAll("input")).map((i) => i.id)).toEqual(SCOPE_IDS);
     expect(SCOPE_IDS.map((id) => targetForm().querySelector(`label[for="${id}"]`)?.textContent)).toEqual([
       "Proxmox guest",
+      "Proxmox node",
       "Host target with the exporter",
       "systemd units",
       "Docker containers",
@@ -1675,11 +1683,12 @@ describe("the target form's What stands behind it", () => {
     // No field has a default: each placeholder says the kind of value.
     expect(SCOPE_IDS.map((id) => input(id).placeholder)).toEqual([
       "node/ct or vm/id, e.g. pve1/ct/101",
+      "node name, e.g. pve1",
       "a host target's name, e.g. media-ct",
       "e.g. media.service, mosquitto.service",
       "e.g. media, mosquitto",
     ]);
-    expect(SCOPE_IDS.map((id) => input(id).value)).toEqual(["", "", "", ""]);
+    expect(SCOPE_IDS.map((id) => input(id).value)).toEqual(["", "", "", "", ""]);
     expect(SCOPE_IDS.every((id) => !input(id).disabled && shown(input(id)))).toBe(true);
 
     // First in Advanced, before the tuning fields.
@@ -1698,6 +1707,7 @@ describe("the target form's What stands behind it", () => {
 
     expect(SCOPE_IDS.map((id) => input(id).value)).toEqual([
       "pve1/ct/101",
+      "",
       "media-ct",
       "media.service",
       "media, go2rtc",
@@ -1729,7 +1739,13 @@ describe("the target form's What stands behind it", () => {
         name: "db",
         host: "db.internal",
         port: 5432,
-        scope: { guest: "pve1/ct/101", exporter: "media-ct", units: ["media.service"], containers: ["media", "go2rtc"] },
+        scope: {
+          guest: "pve1/ct/101",
+          node: null,
+          exporter: "media-ct",
+          units: ["media.service"],
+          containers: ["media", "go2rtc"],
+        },
       },
     ]);
   });
@@ -1746,7 +1762,11 @@ describe("the target form's What stands behind it", () => {
 
     expect(saves.map((s) => s.body)).toEqual([
       { name: "cam", host: "10.0.0.50" },
-      { name: "cam", host: "10.0.0.50", scope: { guest: "pve/vm/200", exporter: null, units: [], containers: [] } },
+      {
+        name: "cam",
+        host: "10.0.0.50",
+        scope: { guest: "pve/vm/200", node: null, exporter: null, units: [], containers: [] },
+      },
     ]);
   });
 

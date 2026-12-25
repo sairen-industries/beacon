@@ -49,6 +49,7 @@ fn plugins(store: &Arc<dyn Store>) -> Vec<Arc<dyn Plugin>> {
         CONFIGURED_PLUGIN_IDS,
         &PluginDeps {
             checkins: Arc::new(StoreCheckIns::new(Arc::clone(store), chrono::Utc::now())),
+            proxmox: None,
         },
     )
     .unwrap()
@@ -276,6 +277,7 @@ timeout = "3s"
         config_path: config_path.clone(),
         plugins: Arc::new(plugins),
         metrics_token: None,
+        display_token: None,
         retention: beacon_core::config::StoreSection::default().retention,
     };
 

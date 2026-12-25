@@ -13,7 +13,7 @@
 // and every plugin setting decide the same way. Pure here, the DOM in
 // ../targets.ts and ../settings-form.ts, so each case has a unit test.
 //
-// `[target.scope]` is sent whole, so its four fields follow the same rule
+// `[target.scope]` is sent whole, so its five fields follow the same rule
 // as a group (`scopeToSend`): untouched is not sent, all blank removes a
 // configured scope, and a scope the form never loaded is never sent. The
 // form checks nothing in it: the server is the validator, and
@@ -58,21 +58,23 @@ export function advancedOpen(configured: Array<unknown>): boolean {
   return configured.some((v) => v !== null && v !== undefined);
 }
 
-/// The four scope fields as typed.
+/// The five scope fields as typed.
 export interface ScopeText {
   guest: string;
+  node: string;
   exporter: string;
   units: string;
   containers: string;
 }
 
-const SCOPE_KEYS = ["guest", "exporter", "units", "containers"] as const;
+const SCOPE_KEYS = ["guest", "node", "exporter", "units", "containers"] as const;
 
 /// What the fields show for a configured scope: each list joined with
 /// ", ", every field blank for none.
 export function scopeText(scope: ScopeFields | null): ScopeText {
   return {
     guest: scope?.guest ?? "",
+    node: scope?.node ?? "",
     exporter: scope?.exporter ?? "",
     units: (scope?.units ?? []).join(", "),
     containers: (scope?.containers ?? []).join(", "),
@@ -93,7 +95,7 @@ export function scopeNames(raw: string): string[] {
 /// - undefined (omit): `loaded` is undefined; or every field reads as
 ///   `scopeText(loaded)` does; or every field is blank and `loaded` is null.
 /// - null: every field is blank and `loaded` is a scope.
-/// - otherwise the four fields, guest and exporter trimmed (null when
+/// - otherwise the five fields, guest, node and exporter trimmed (null when
 ///   blank) and the lists through `scopeNames`.
 export function scopeToSend(typed: ScopeText, loaded: ScopeFields | null | undefined): ScopeFields | null | undefined {
   if (loaded === undefined) return undefined;
@@ -101,11 +103,17 @@ export function scopeToSend(typed: ScopeText, loaded: ScopeFields | null | undef
   if (SCOPE_KEYS.every((key) => typed[key] === shown[key])) return undefined;
   const sent: ScopeFields = {
     guest: typed.guest.trim() || null,
+    node: typed.node.trim() || null,
     exporter: typed.exporter.trim() || null,
     units: scopeNames(typed.units),
     containers: scopeNames(typed.containers),
   };
-  const blank = sent.guest === null && sent.exporter === null && sent.units.length === 0 && sent.containers.length === 0;
+  const blank =
+    sent.guest === null &&
+    sent.node === null &&
+    sent.exporter === null &&
+    sent.units.length === 0 &&
+    sent.containers.length === 0;
   if (!blank) return sent;
   return loaded === null ? undefined : null;
 }
@@ -117,11 +125,11 @@ const SCOPE_MARKER = "[target.scope] ";
 
 /// Where a refused save's message belongs: null when it does not contain
 /// "[target.scope] "; else the server's words after that marker and the
-/// field they are about ("guest" when they start with "guest", else
-/// "exporter").
-export function scopeRefusal(message: string): { field: "guest" | "exporter"; text: string } | null {
+/// field they are about ("guest", "node", or else "exporter").
+export function scopeRefusal(message: string): { field: "guest" | "node" | "exporter"; text: string } | null {
   const at = message.indexOf(SCOPE_MARKER);
   if (at < 0) return null;
   const text = message.slice(at + SCOPE_MARKER.length);
-  return { field: text.startsWith("guest") ? "guest" : "exporter", text };
+  const field = text.startsWith("guest") ? "guest" : text.startsWith("node") ? "node" : "exporter";
+  return { field, text };
 }

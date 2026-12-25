@@ -344,8 +344,8 @@ impl FactSource for HostEvidence {
                 let (families, host) = self.families(exporter, ctx).await?;
                 Ok(vec![container_fact(&families, &host, name, scope.key())?])
             }
-            ScopeItem::Guest { .. } => Err(SourceError(format!(
-                "{} is a guest: the host source reads units and containers only",
+            ScopeItem::Guest { .. } | ScopeItem::Node { .. } => Err(SourceError(format!(
+                "{} is a Proxmox scope item: the host source reads units and containers only",
                 scope.key()
             ))),
         }

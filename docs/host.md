@@ -15,11 +15,62 @@ exporter the server already runs, with no agent of BEACON's own:
 | `service` | whether the services you name are running | `running`, `expected` |
 | `traffic` | HTTP requests per second and the share failing with 5xx, from an app's own metrics URL | `requests_per_s`, `error_pct` |
 
-The `host` plugin checks host targets only (see "[Host targets](network.md#host-targets)"), and
-has no analysts yet.
+Exporter-backed metrics (`exporter`, `disk_io`, `service`, `traffic`, plus exporter-backed `cpu`/`memory`/`disk_space`) apply to **Host** targets (see "[Host targets](network.md#host-targets)"). Zero-agent Proxmox `cpu`, `memory` and `disk_space` apply to both **Host** and **Website (URL)** targets carrying a Proxmox scope. The `host` plugin has no analysts yet.
+
+## Zero-agent Proxmox hosts & guests
+
+If BEACON already has `[evidence.proxmox]` and `BEACON_PROXMOX_TOKEN`
+configured for the cause verifier (see "[The Proxmox source](cause-verifier.md#the-proxmox-source)"), targets linked to a Proxmox guest or node
+get live `cpu`, `memory` and `disk_space` telemetry with **no exporter on the
+guest or node**. Link the target with `[target.scope]`:
+
+```toml
+[[target]]
+name = "app02"
+url  = "https://app02.example.com/"
+
+[target.scope]
+guest = "pve1/ct/101"
+```
+
+or for a Proxmox hypervisor node itself:
+
+```toml
+[[target]]
+name = "pve1"
+host = "10.0.0.10"
+
+[target.scope]
+node = "pve1"
+```
+
+This works for both **Host** and **Website (URL)** targets carrying a Proxmox
+scope. `cpu`, `memory` and `disk_space` emit the exact same sample names as
+`node_exporter` (`cpu_pct`, `used_pct`, `available_bytes`, `free_bytes`,
+`hours_to_full`), so the target page, reports and `#/display` Host Instruments
+light up automatically. `disk_space` feeds the same fill forecast.
+
+**Precedence:** whenever `[target.settings.host.exporter] url` is set,
+Prometheus `node_exporter` / `windows_exporter` always wins. Proxmox is used
+only when no exporter URL is configured and the target has a Proxmox `guest`
+or `node` scope. `exporter`, `disk_io`, `service` and `traffic` remain
+exporter-only.
+
+**Honest semantics:** a stopped guest (`running == false`) emits `Skipped`
+(`guest is stopped`) rather than fake `0%` figures; a QEMU VM with no disk
+stats (`maxdisk == 0`) emits `Skipped` on `disk_space`; a Proxmox API error
+emits `Unmeasured` with the reason. One cached GET per node/guest is shared
+for 10 seconds across `cpu`, `memory` and `disk_space`, so a tick never asks
+Proxmox three times.
 
 ## Installing an exporter
 
+- **Docker host running BEACON (quickest):** start the optional sidecar with
+  `docker compose --profile host-metrics up -d`, then point a Host target's
+  exporter URL at `http://node-exporter:9100/metrics`. The containerized
+  sidecar reads host CPU, memory, disk space and disk I/O without installing
+  packages on the host. Systemd unit monitoring (`--collector.systemd`) still
+  requires a native host `node_exporter`.
 - **Linux or macOS:**
   [node_exporter](https://github.com/prometheus/node_exporter), which
   listens on port **9100** and serves `/metrics`. Most distributions
@@ -45,10 +96,19 @@ Open the port to BEACON's address only (see "Credentials" below).
 BEACON asks for text format 0.0.4 (`Accept: text/plain;version=0.0.4`),
 which every exporter here serves.
 
+In the dashboard's **Add target** and **Edit target** forms, entering a Host
+and leaving the Exporter URL blank probes `:9100` and `:9182` automatically
+once on blur (or on **Detect exporter**). If an exporter answers, its URL is
+filled in and a status note says whether service/systemd metrics are active.
+If neither answers, an inline hint shows the install command and a
+**Re-check** button.
+
 ## The opt-in
 
 A host target runs only `ping` and `port`, as before, until its
-`[target.settings.host.exporter]` table sets `url`. That one key turns on
+`[target.settings.host.exporter]` table sets `url` (or it carries a Proxmox
+`guest`/`node` scope with Proxmox telemetry configured, which supplies only
+`cpu`, `memory` and `disk_space`). That one key turns on
 `exporter`, `cpu`, `memory`, `disk_space` and `disk_io`, and `service` too
 once `[target.settings.host.service]` names at least one service.
 `traffic` has its own opt-in, `[target.settings.host.traffic] url`, and
@@ -273,6 +333,9 @@ behavior](alerting.md)"), never a customer outage alert.
 | Every disk is left out by the rules above | Unmeasured: `no disk to check: every filesystem in the scrape is excluded or unreadable` | check node_exporter's `--collector.filesystem.mount-points-exclude` and `--collector.filesystem.fs-types-exclude`, or name the disks in `mounts` |
 | `traffic`'s counter is not in its scrape | Unmeasured: `no http_requests_total in the scrape: set traffic's counter` | set `counter` (and `status_label`) to what the app serves |
 | BEACON could not build its HTTP client | Unmeasured, with the error | BEACON's own fault; see its logs |
+| Proxmox guest is stopped (`cpu`, `memory`, `disk_space`) | Skipped: `guest is stopped` | nothing: availability probes report the outage |
+| Proxmox QEMU VM reports no disk size (`disk_space`) | Skipped: `proxmox reported no disk size for this guest` | nothing: enable the guest agent for disk stats if you want them |
+| Proxmox API unreachable or refused (`cpu`, `memory`, `disk_space`) | Unmeasured with the Proxmox reason | check `[evidence.proxmox]`, `BEACON_PROXMOX_TOKEN` and `ca_file` |
 
 **macOS has no disk busy time.** node_exporter on macOS serves no
 `node_disk_io_time_seconds_total`, so `disk_io` is Skipped there on every

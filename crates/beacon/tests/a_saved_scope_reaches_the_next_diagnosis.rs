@@ -198,6 +198,7 @@ interval = "1s"
         config_path,
         plugins: Arc::new(plugins),
         metrics_token: None,
+        display_token: None,
         retention: StoreSection::default().retention,
     });
 

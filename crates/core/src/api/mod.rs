@@ -149,6 +149,10 @@ pub struct AppState {
     /// Bearer token that unlocks `/metrics` only, so a scraper never holds
     /// the API token. `None` or empty: `/metrics` accepts the API token alone.
     pub metrics_token: Option<String>,
+    /// Read-only bearer token that unlocks only the GET endpoints used by the
+    /// `#/display` wall screen. Never unlocks `/api/settings`,
+    /// `/api/targets/{id}/config`, `/metrics`, or any mutation.
+    pub display_token: Option<String>,
     /// `[store] retention`: how much history the hourly prune keeps from now
     /// on. Read once at startup, as the prune timer reads it. `/api/reports`
     /// counts time before now minus this as unmeasured, since its changes
@@ -222,6 +226,7 @@ pub fn router_with_backoff(state: AppState, backoff: Arc<backoff::Backoff>) -> R
     let auth = AuthState {
         token: state.token.clone(),
         metrics_token: state.metrics_token.clone(),
+        display_token: state.display_token.clone(),
         backoff,
     };
     let api = Router::new()
@@ -230,6 +235,7 @@ pub fn router_with_backoff(state: AppState, backoff: Arc<backoff::Backoff>) -> R
         .route("/api/status", get(status::status))
         .route("/api/settings", get(settings::get).put(settings::put))
         .route("/api/targets", get(status::targets).post(targets::create))
+        .route("/api/targets/probe-exporter", post(targets::probe_exporter))
         .route(
             "/api/targets/{id}",
             axum::routing::put(targets::update).delete(targets::delete),
@@ -312,7 +318,33 @@ async fn api_not_found() -> axum::response::Response {
 struct AuthState {
     token: Option<String>,
     metrics_token: Option<String>,
+    display_token: Option<String>,
     backoff: Arc<backoff::Backoff>,
+}
+
+/// Exact GET paths unlocked by the read-only display token.
+const DISPLAY_READ_PATHS: &[&str] = &[
+    "/api/status",
+    "/api/incidents",
+    "/api/timeline",
+    "/api/uptime",
+    "/api/silences",
+];
+
+/// Whether `path` is on the strict read-only allowlist for `BEACON_DISPLAY_TOKEN`.
+fn is_display_read_path(path: &str) -> bool {
+    if DISPLAY_READ_PATHS.contains(&path) {
+        return true;
+    }
+    if let Some(rest) = path.strip_prefix("/api/targets/") {
+        if let Some(id) = rest
+            .strip_suffix("/series")
+            .or_else(|| rest.strip_suffix("/uptime"))
+        {
+            return !id.is_empty() && !id.contains('/');
+        }
+    }
+    false
 }
 
 /// Reject requests without the configured bearer token, and back off an
@@ -349,8 +381,16 @@ async fn require_token(
     if provided.is_empty() {
         return StatusCode::UNAUTHORIZED.into_response();
     }
-    let correct = token_matches(provided, expected);
-    match refusal(&auth.backoff, &req, provided, correct, "api") {
+    let api_ok = token_matches(provided, expected);
+    let display_matches = auth
+        .display_token
+        .as_deref()
+        .filter(|t| !t.trim().is_empty())
+        .is_some_and(|display| token_matches(provided, display));
+    let display_ok = display_matches
+        && req.method() == axum::http::Method::GET
+        && is_display_read_path(req.uri().path());
+    match refusal(&auth.backoff, &req, provided, api_ok | display_ok, "api") {
         Some(refused) => refused,
         None => next.run(req).await,
     }
@@ -641,6 +681,27 @@ pub mod test_support {
             plugins,
             token,
             metrics_token,
+            None,
+            crate::config::StoreSection::default().retention,
+            None,
+        )
+    }
+
+    /// `test_router_with` plus a read-only display token.
+    pub fn test_router_with_display_token(
+        store: Arc<dyn Store>,
+        targets: Vec<Target>,
+        plugins: Vec<Arc<dyn Plugin>>,
+        token: Option<String>,
+        display_token: Option<String>,
+    ) -> axum::Router {
+        full_test_router(
+            store,
+            targets,
+            plugins,
+            token,
+            None,
+            display_token,
             crate::config::StoreSection::default().retention,
             None,
         )
@@ -661,6 +722,7 @@ pub mod test_support {
             plugins,
             token,
             metrics_token,
+            None,
             crate::config::StoreSection::default().retention,
             Some(backoff),
         )
@@ -675,15 +737,17 @@ pub mod test_support {
         plugins: Vec<Arc<dyn Plugin>>,
         retention: std::time::Duration,
     ) -> axum::Router {
-        full_test_router(store, targets, plugins, None, None, retention, None)
+        full_test_router(store, targets, plugins, None, None, None, retention, None)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn full_test_router(
         store: Arc<dyn Store>,
         targets: Vec<Target>,
         plugins: Vec<Arc<dyn Plugin>>,
         token: Option<String>,
         metrics_token: Option<String>,
+        display_token: Option<String>,
         retention: std::time::Duration,
         backoff: Option<Arc<Backoff>>,
     ) -> axum::Router {
@@ -704,6 +768,7 @@ pub mod test_support {
             config_path,
             plugins: Arc::new(plugins),
             metrics_token,
+            display_token,
             retention,
         };
 
@@ -733,6 +798,7 @@ pub mod test_support {
             config_path,
             plugins: Arc::new(plugins),
             metrics_token: None,
+            display_token: None,
             retention: crate::config::StoreSection::default().retention,
         };
 

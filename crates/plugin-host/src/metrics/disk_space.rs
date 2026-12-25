@@ -30,11 +30,13 @@ use async_trait::async_trait;
 use beacon_core::domain::{DownReason, Outcome, Target, TargetId};
 use beacon_core::notify::{AlertChange, AlertFacts};
 use beacon_core::plugin::{Measurement, Metric, PrepareError, Sample, Unit};
+use beacon_core::proxmox_telemetry::ProxmoxTelemetry;
 use serde::Deserialize;
 
 use crate::metrics::common::{
-    exporter_url, has_exporter, missing, no_scrape, not_prepared, pct, platform, reuse_window,
-    settings, Platform, NO_EXPORTER_URL, NO_PLATFORM,
+    exporter_url, has_exporter, missing, no_scrape, not_prepared, pct, platform, proxmox_target,
+    read_proxmox, reuse_window, settings, skipped, unmeasured, Platform, NO_EXPORTER_URL,
+    NO_PLATFORM,
 };
 use crate::metrics::forecast::History;
 use crate::parse::Families;
@@ -428,14 +430,20 @@ pub struct DiskSpaceMetric {
     history: History,
     /// The last breach's reason per target, for `describe`.
     reasons: Mutex<HashMap<TargetId, String>>,
+    proxmox: Option<Arc<dyn ProxmoxTelemetry>>,
 }
 
 impl DiskSpaceMetric {
     pub fn new(scraper: Arc<Scraper>) -> Self {
+        Self::with_proxmox(scraper, None)
+    }
+
+    pub fn with_proxmox(scraper: Arc<Scraper>, proxmox: Option<Arc<dyn ProxmoxTelemetry>>) -> Self {
         Self {
             scraper,
             history: History::new(),
             reasons: Mutex::new(HashMap::new()),
+            proxmox,
         }
     }
 
@@ -455,12 +463,77 @@ impl DiskSpaceMetric {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
+    /// Proxmox-backed disk space for a target with no exporter URL.
+    async fn measure_proxmox(
+        &self,
+        target: &Target,
+        config: &DiskSpaceConfig,
+    ) -> (Measurement, Option<String>) {
+        let Some(proxmox) = &self.proxmox else {
+            return (not_prepared(NO_EXPORTER_URL), None);
+        };
+        let Some(pt) = proxmox_target(target) else {
+            return (not_prepared(NO_EXPORTER_URL), None);
+        };
+        let snapshot = match read_proxmox(proxmox, target).await {
+            Ok(snapshot) => snapshot,
+            Err(msg) => return (unmeasured(msg), None),
+        };
+        if !snapshot.running {
+            return (skipped("guest is stopped"), None);
+        }
+        let Some(total) = snapshot.disk_total_bytes.filter(|&t| t > 0) else {
+            return (
+                skipped("proxmox reported no disk size for this guest"),
+                None,
+            );
+        };
+        let Some(used) = snapshot.disk_used_bytes else {
+            return (
+                unmeasured(format!(
+                    "proxmox reported no disk usage for {}",
+                    snapshot.label
+                )),
+                None,
+            );
+        };
+        let mount = Mount {
+            name: snapshot.label.clone(),
+            size: total as f64,
+            avail: total.saturating_sub(used.min(total)) as f64,
+        };
+        let forecast_on = !config.fill_warning.is_zero();
+        let source = pt.source_key();
+        let hours = if forecast_on {
+            self.history
+                .add(&target.id, &source, &mount.name, snapshot.at, mount.avail);
+            self.history
+                .hours_to_full(&target.id, &mount.name)
+                .filter(|h| h.is_finite())
+        } else {
+            None
+        };
+        let judged = vec![(mount, hours)];
+        let (outcome, reason) = judge(&judged, &[], config);
+        (
+            Measurement {
+                outcome,
+                latency: None,
+                samples: samples(&judged),
+            },
+            reason,
+        )
+    }
+
     /// The measurement, and the breach reason when there is one.
     async fn measure(&self, target: &Target) -> (Measurement, Option<String>) {
         let config = match config(target) {
             Ok(config) => config,
             Err(e) => return (not_prepared(&e), None),
         };
+        if !has_exporter(target) {
+            return self.measure_proxmox(target, &config).await;
+        }
         let Some(url) = exporter_url(target) else {
             return (not_prepared(NO_EXPORTER_URL), None);
         };
@@ -549,9 +622,10 @@ impl Metric for DiskSpaceMetric {
         SAMPLES
     }
 
-    /// A host target whose `[host.exporter]` sets a url: the opt-in.
+    /// An exporter-backed host target, or a Proxmox-scoped target when
+    /// Proxmox telemetry is wired.
     fn applies_to(&self, target: &Target) -> bool {
-        has_exporter(target)
+        has_exporter(target) || (self.proxmox.is_some() && proxmox_target(target).is_some())
     }
 
     /// Only `[host.disk_space]`: the exporter's own `prepare` checks its url.

@@ -592,6 +592,7 @@ describe("the target form's What stands behind it", () => {
     const inputs = Array.from(group.querySelectorAll<HTMLInputElement>("input"));
     expect(inputs.map((i) => i.id)).toEqual([
       "field-scope-guest",
+      "field-scope-node",
       "field-scope-exporter",
       "field-scope-units",
       "field-scope-containers",
@@ -603,8 +604,8 @@ describe("the target form's What stands behind it", () => {
       const error = document.getElementById(`${input.id}-error`);
       if (error !== null) expect(error.getAttribute("role"), `#${error.id}`).toBe("alert");
     }
-    // The two fields with a note are described by it.
-    for (const id of ["field-scope-guest", "field-scope-exporter"]) {
+    // The fields with a note are described by it.
+    for (const id of ["field-scope-guest", "field-scope-node", "field-scope-exporter"]) {
       const note = document.getElementById(`${id}-note`);
       expect(note, `#${id}-note`).not.toBeNull();
       expect(note!.textContent?.trim() ?? "").not.toBe("");

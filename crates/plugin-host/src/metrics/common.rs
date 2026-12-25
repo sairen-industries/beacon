@@ -15,10 +15,13 @@
 //! table at all, must reach `prepare`, which refuses it loudly, rather
 //! than make the host checks silently not apply.
 
+use std::sync::Arc;
 use std::time::Duration;
 
+use beacon_core::diagnosis::{GuestKind, ScopeItem};
 use beacon_core::domain::{Address, Outcome, Target};
 use beacon_core::plugin::Measurement;
+use beacon_core::proxmox_telemetry::{ProxmoxSnapshot, ProxmoxTelemetry};
 use serde::de::DeserializeOwned;
 use url::Url;
 
@@ -95,6 +98,72 @@ pub fn has_exporter(target: &Target) -> bool {
     opted_in(target)
 }
 
+/// A target's Proxmox scope item, when Proxmox telemetry may supply its host metrics.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProxmoxTarget {
+    Guest {
+        node: String,
+        kind: GuestKind,
+        vmid: u32,
+    },
+    Node {
+        node: String,
+    },
+}
+
+impl ProxmoxTarget {
+    /// Stable history source key for this guest/node.
+    pub fn source_key(&self) -> String {
+        match self {
+            ProxmoxTarget::Guest { node, kind, vmid } => {
+                format!("proxmox:{node}/{}/{vmid}", kind.tag())
+            }
+            ProxmoxTarget::Node { node } => format!("proxmox:node/{node}"),
+        }
+    }
+}
+
+/// The Proxmox guest or node behind `target`, when no exporter URL is set.
+/// `node_exporter` always wins when configured.
+pub fn proxmox_target(target: &Target) -> Option<ProxmoxTarget> {
+    if has_exporter(target) {
+        return None;
+    }
+    if !matches!(target.address, Address::Host { .. } | Address::Url(_)) {
+        return None;
+    }
+    for item in &target.scope.items {
+        match item {
+            ScopeItem::Guest { node, kind, vmid } => {
+                return Some(ProxmoxTarget::Guest {
+                    node: node.clone(),
+                    kind: *kind,
+                    vmid: *vmid,
+                });
+            }
+            ScopeItem::Node { node } => {
+                return Some(ProxmoxTarget::Node { node: node.clone() });
+            }
+            ScopeItem::Unit { .. } | ScopeItem::Container { .. } => {}
+        }
+    }
+    None
+}
+
+/// Read one snapshot for `target` through `proxmox`.
+pub async fn read_proxmox(
+    proxmox: &Arc<dyn ProxmoxTelemetry>,
+    target: &Target,
+) -> Result<ProxmoxSnapshot, String> {
+    match proxmox_target(target) {
+        Some(ProxmoxTarget::Guest { node, kind, vmid }) => {
+            proxmox.read_guest(&node, kind, vmid).await
+        }
+        Some(ProxmoxTarget::Node { node }) => proxmox.read_node(&node).await,
+        None => Err(NO_EXPORTER_URL.to_string()),
+    }
+}
+
 /// Why a scrape from neither exporter cannot be read (spec §4).
 pub const NO_PLATFORM: &str = "the scrape has neither node_exporter nor windows_exporter metrics";
 
@@ -123,7 +192,7 @@ pub fn not_prepared(why: &str) -> Measurement {
     unmeasured(format!("{why}; prepare() should have rejected this target"))
 }
 
-fn skipped(reason: &str) -> Measurement {
+pub fn skipped(reason: &str) -> Measurement {
     outcome_only(Outcome::Skipped {
         reason: reason.to_string(),
     })

@@ -53,6 +53,7 @@ async fn the_settings_response_never_contains_the_webhook_url() {
         config_path: path,
         plugins: Arc::new(Vec::new()),
         metrics_token: None,
+        display_token: None,
         retention: beacon_core::config::StoreSection::default().retention,
     };
 
@@ -109,6 +110,7 @@ async fn every_configurable_default_appears_in_the_response() {
         config_path: path,
         plugins: Arc::new(Vec::new()),
         metrics_token: None,
+        display_token: None,
         retention: beacon_core::config::StoreSection::default().retention,
     };
 
@@ -159,6 +161,7 @@ fn state_for(path: std::path::PathBuf) -> AppState {
         config_path: path,
         plugins: Arc::new(Vec::new()),
         metrics_token: None,
+        display_token: None,
         retention: beacon_core::config::StoreSection::default().retention,
     }
 }

@@ -20,6 +20,7 @@ pub mod incidents; // Home slice Task 4
 pub mod intelligence; // Task 6
 pub mod notify; // Task 3
 pub mod plugin;
+pub mod proxmox_telemetry;
 pub mod replay; // Slice 3 Task 12
 pub mod reports; // Coverage slice Task 7
 pub mod scheduler; // Task 6

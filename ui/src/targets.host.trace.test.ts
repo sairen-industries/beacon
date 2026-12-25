@@ -17,7 +17,7 @@
 // the one POST that leaves, then opens a host target's page.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MetricStatus, SampleView, TargetStatus, UiManifest } from "./api";
+import type { ExporterProbeResponse, MetricStatus, SampleView, TargetStatus, UiManifest } from "./api";
 import { renderApp } from "./app";
 
 const NOW = Date.parse("2026-09-27T12:00:00Z");
@@ -217,9 +217,12 @@ function dbStatus(): TargetStatus {
 type Call = { method: string; path: string; contentType: string | null; body: unknown };
 
 /// A fake BEACON API behind a stubbed global `fetch`: `targets` for
-/// `/api/status`, the three manifests, and a create that succeeds. Records
-/// every call.
-function fakeApi(targets: TargetStatus[]): Call[] {
+/// `/api/status`, the three manifests, a create that succeeds, and an
+/// exporter probe answer. Records every call.
+function fakeApi(
+  targets: TargetStatus[],
+  probe?: ExporterProbeResponse | ((host: string) => ExporterProbeResponse),
+): Call[] {
   const calls: Call[] = [];
   const json = (body: unknown): Response =>
     new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
@@ -233,6 +236,15 @@ function fakeApi(targets: TargetStatus[]): Call[] {
       contentType: headers.get("content-type"),
       body: typeof init?.body === "string" ? JSON.parse(init.body) : init?.body,
     });
+    if (method === "POST" && path === "/api/targets/probe-exporter") {
+      const body = typeof init?.body === "string" ? (JSON.parse(init.body) as { host?: string }) : {};
+      const host = body.host ?? "";
+      const answer =
+        typeof probe === "function"
+          ? probe(host)
+          : probe ?? { found: false, url: null, platform: null, has_services: false };
+      return Promise.resolve(json(answer));
+    }
     if (method !== "GET") {
       if (method === "POST" && path === "/api/targets") return Promise.resolve(new Response(null, { status: 204 }));
       return Promise.resolve(new Response("not found", { status: 404 }));
@@ -380,5 +392,119 @@ describe("a host target, from the form's Host settings to its cards", () => {
     expect(disk.querySelector(".metric-card-headline")?.textContent).toBe("82% full");
     expect(cardNamed("host/cpu").querySelector(".metric-card-headline")?.textContent).toBe(`${CPU_PCT}% busy`);
     expect(cardNamed("host/service").querySelector(".metric-card-headline")?.textContent).toBe("2 of 2 running");
+  });
+});
+
+
+/// Open the add-target form on the Host kind.
+async function openHostForm(): Promise<void> {
+  await routeTo("#/targets/new");
+  teardown = renderApp(root);
+  await flush();
+  const radio = targetForm().querySelector<HTMLInputElement>('input[type="radio"][value="host"]');
+  expect(radio, "a host radio").not.toBeNull();
+  radio!.click();
+}
+
+/// A button in the target form whose text is `text`.
+function formButton(text: string): HTMLButtonElement {
+  const found = Array.from(targetForm().querySelectorAll<HTMLButtonElement>("button")).find(
+    (b) => b.textContent === text,
+  );
+  expect(found, `a "${text}" button`).toBeDefined();
+  return found!;
+}
+
+describe("host exporter auto-detection", () => {
+  it("auto-detects on host blur and fills an empty Exporter URL", async () => {
+    fakeApi([], {
+      found: true,
+      url: "http://db.internal:9100/metrics",
+      platform: "node_exporter",
+      has_services: true,
+    });
+    await openHostForm();
+
+    typeInto(inputLabelled("Host"), "db.internal");
+    inputLabelled("Host").dispatchEvent(new Event("blur"));
+    await flush();
+
+    expect(inputLabelled("Exporter URL").value).toBe("http://db.internal:9100/metrics");
+    const status = targetForm().querySelector<HTMLElement>(".exporter-status");
+    expect(status, "a detection status note").not.toBeNull();
+    expect(status!.getAttribute("aria-live")).toBe("polite");
+    expect(status!.hidden).toBe(false);
+    expect(status!.textContent).toBe("Detected node_exporter on :9100 (systemd collector active)");
+  });
+
+  it("shows the inline install hint when no exporter answers", async () => {
+    fakeApi([], { found: false, url: null, platform: null, has_services: false });
+    await openHostForm();
+
+    typeInto(inputLabelled("Host"), "db.internal");
+    inputLabelled("Host").dispatchEvent(new Event("blur"));
+    await flush();
+
+    expect(inputLabelled("Exporter URL").value).toBe("");
+    const hint = targetForm().querySelector<HTMLDetailsElement>("details.exporter-hint");
+    expect(hint, "an exporter install hint").not.toBeNull();
+    expect(hint!.hidden).toBe(false);
+    expect(hint!.querySelector("summary")?.textContent).toContain(
+      "No exporter found on :9100 or :9182",
+    );
+    expect(hint!.textContent).toContain("sudo apt install prometheus-node-exporter");
+    expect(hint!.textContent).toContain("docker compose --profile host-metrics up -d");
+  });
+
+  it("handles explicit Detect exporter and Re-check clicks", async () => {
+    let probes = 0;
+    fakeApi([], () => {
+      probes += 1;
+      return probes === 1
+        ? { found: false, url: null, platform: null, has_services: false }
+        : {
+            found: true,
+            url: "http://db.internal:9100/metrics",
+            platform: "node_exporter",
+            has_services: false,
+          };
+    });
+    await openHostForm();
+
+    typeInto(inputLabelled("Host"), "db.internal");
+    formButton("Detect exporter").click();
+    await flush();
+
+    const hint = targetForm().querySelector<HTMLDetailsElement>("details.exporter-hint");
+    expect(hint!.hidden).toBe(false);
+    expect(inputLabelled("Exporter URL").value).toBe("");
+
+    formButton("Re-check").click();
+    await flush();
+
+    expect(inputLabelled("Exporter URL").value).toBe("http://db.internal:9100/metrics");
+    expect(hint!.hidden).toBe(true);
+    const status = targetForm().querySelector<HTMLElement>(".exporter-status");
+    expect(status!.textContent).toBe(
+      "Detected node_exporter on :9100 (add --collector.systemd for service checks)",
+    );
+  });
+
+  it("never overwrites an already-filled custom Exporter URL on blur", async () => {
+    const calls = fakeApi([], {
+      found: true,
+      url: "http://db.internal:9100/metrics",
+      platform: "node_exporter",
+      has_services: true,
+    });
+    await openHostForm();
+
+    typeInto(inputLabelled("Host"), "db.internal");
+    typeInto(inputLabelled("Exporter URL"), "http://custom.internal:9999/metrics");
+    inputLabelled("Host").dispatchEvent(new Event("blur"));
+    await flush();
+
+    expect(inputLabelled("Exporter URL").value).toBe("http://custom.internal:9999/metrics");
+    expect(calls.filter((c) => c.path === "/api/targets/probe-exporter")).toHaveLength(0);
   });
 });

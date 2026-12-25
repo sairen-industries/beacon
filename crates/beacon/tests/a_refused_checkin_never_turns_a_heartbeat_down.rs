@@ -85,6 +85,7 @@ async fn a_checkin_answered_503_does_not_turn_the_heartbeat_down() {
         CONFIGURED_PLUGIN_IDS,
         &PluginDeps {
             checkins: Arc::new(StoreCheckIns::new(Arc::clone(&store), started)),
+            proxmox: None,
         },
     )
     .unwrap();

@@ -38,7 +38,203 @@ use crate::config::{
 };
 use crate::domain::{redacted_url, Address, HeartbeatToken};
 
-/// `[target.scope]` as the API shows and takes it: the four keys the
+/// Request body for `POST /api/targets/probe-exporter`: a host name or IP
+/// address only, never a URL, scheme, path, query or custom port.
+#[derive(Debug, Deserialize)]
+pub struct ExporterProbeRequest {
+    pub host: String,
+}
+
+/// Which Prometheus exporter answered on a host.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum DetectedExporterPlatform {
+    NodeExporter,
+    WindowsExporter,
+}
+
+/// What `POST /api/targets/probe-exporter` found on a host.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ExporterProbeResponse {
+    pub found: bool,
+    pub url: Option<String>,
+    pub platform: Option<DetectedExporterPlatform>,
+    pub has_services: bool,
+}
+
+/// Fixed exporter ports probed by the endpoint.
+const NODE_EXPORTER_PORT: u16 = 9100;
+const WINDOWS_EXPORTER_PORT: u16 = 9182;
+/// Hard cap on how much of an exporter response is read.
+const PROBE_BODY_CAP: usize = 512 * 1024;
+/// Total per-probe timeout and connect timeout.
+const PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+const PROBE_CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(1200);
+
+/// Validate a probe host and return it formatted for a URL authority.
+///
+/// Accepts only a DNS name, IPv4 address, or IPv6 address bare or bracketed.
+/// Rejects schemes, paths, queries, fragments, credentials, ports, whitespace
+/// and control characters with a message suitable for a `400`.
+fn probe_host_for_url(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("host must not be empty".into());
+    }
+    if trimmed.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err("host must not contain whitespace or control characters".into());
+    }
+    if trimmed.contains(['/', '?', '#', '@']) {
+        return Err("host must be a hostname or IP address, not a URL".into());
+    }
+    let parsed = parse_host(trimmed)?;
+    match parsed {
+        url::Host::Ipv6(ip) => Ok(format!("[{ip}]")),
+        url::Host::Ipv4(ip) => Ok(ip.to_string()),
+        url::Host::Domain(name) => Ok(name.to_string()),
+    }
+}
+
+/// Probe `node_exporter` on `node_port` and `windows_exporter` on
+/// `windows_port` concurrently, preferring `node_exporter` when both answer.
+///
+/// `host_for_url` is an already validated host formatted for a URL authority
+/// (IPv6 bracketed). Transport errors are swallowed into `found: false` so no
+/// internal socket or DNS detail leaks through the API.
+pub async fn probe_exporter_on_ports(
+    host_for_url: &str,
+    node_port: u16,
+    windows_port: u16,
+) -> ExporterProbeResponse {
+    let client = match reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(PROBE_TIMEOUT)
+        .connect_timeout(PROBE_CONNECT_TIMEOUT)
+        .build()
+    {
+        Ok(client) => client,
+        Err(_) => return not_found(),
+    };
+    let node_url = format!("http://{host_for_url}:{node_port}/metrics");
+    let windows_url = format!("http://{host_for_url}:{windows_port}/metrics");
+    let (node, windows) = tokio::join!(
+        probe_one(&client, &node_url, DetectedExporterPlatform::NodeExporter),
+        probe_one(
+            &client,
+            &windows_url,
+            DetectedExporterPlatform::WindowsExporter
+        ),
+    );
+    if let Some((platform, has_services)) = node {
+        return ExporterProbeResponse {
+            found: true,
+            url: Some(node_url),
+            platform: Some(platform),
+            has_services,
+        };
+    }
+    if let Some((platform, has_services)) = windows {
+        return ExporterProbeResponse {
+            found: true,
+            url: Some(windows_url),
+            platform: Some(platform),
+            has_services,
+        };
+    }
+    not_found()
+}
+
+fn not_found() -> ExporterProbeResponse {
+    ExporterProbeResponse {
+        found: false,
+        url: None,
+        platform: None,
+        has_services: false,
+    }
+}
+
+/// Probe one fixed exporter URL, reading at most [`PROBE_BODY_CAP`] bytes and
+/// stopping early once both the platform marker and its service marker are
+/// seen. Returns `None` for non-200 responses, redirects, transport errors,
+/// or bodies without genuine exporter metric names.
+async fn probe_one(
+    client: &reqwest::Client,
+    url: &str,
+    platform: DetectedExporterPlatform,
+) -> Option<(DetectedExporterPlatform, bool)> {
+    let mut response = client
+        .get(url)
+        .header(reqwest::header::ACCEPT, "text/plain;version=0.0.4")
+        .send()
+        .await
+        .ok()?;
+    if response.status() != reqwest::StatusCode::OK {
+        return None;
+    }
+    let mut body = Vec::new();
+    let mut detected = false;
+    let mut has_services = false;
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) => {
+                let remaining = PROBE_BODY_CAP.saturating_sub(body.len());
+                if remaining == 0 {
+                    break;
+                }
+                let take = chunk.len().min(remaining);
+                body.extend_from_slice(&chunk[..take]);
+                let text = String::from_utf8_lossy(&body);
+                detected = match platform {
+                    DetectedExporterPlatform::NodeExporter => {
+                        text.contains("node_cpu_seconds_total")
+                            || text.contains("node_memory_")
+                            || text.contains("node_filesystem_size_bytes")
+                    }
+                    DetectedExporterPlatform::WindowsExporter => {
+                        text.contains("windows_cpu_time_total")
+                            || text.contains("windows_logical_disk_")
+                            || text.contains("windows_os_physical_memory_free_bytes")
+                    }
+                };
+                has_services = match platform {
+                    DetectedExporterPlatform::NodeExporter => {
+                        text.contains("node_systemd_unit_state")
+                    }
+                    DetectedExporterPlatform::WindowsExporter => {
+                        text.contains("windows_service_state")
+                    }
+                };
+                if detected && has_services {
+                    break;
+                }
+                if body.len() >= PROBE_BODY_CAP {
+                    break;
+                }
+            }
+            Ok(None) => break,
+            Err(_) => break,
+        }
+    }
+    detected.then_some((platform, has_services))
+}
+
+/// Probe a host for `node_exporter` (`:9100`) or `windows_exporter` (`:9182`).
+///
+/// Read-only and token-gated like every other `/api` route. Invalid host input
+/// is a `400`; a probe that finds nothing is a `200` with `found: false`.
+pub async fn probe_exporter(
+    Json(request): Json<ExporterProbeRequest>,
+) -> Result<Json<ExporterProbeResponse>, (StatusCode, String)> {
+    let host_for_url =
+        probe_host_for_url(&request.host).map_err(|message| (StatusCode::BAD_REQUEST, message))?;
+    Ok(Json(
+        probe_exporter_on_ports(&host_for_url, NODE_EXPORTER_PORT, WINDOWS_EXPORTER_PORT).await,
+    ))
+}
+
+/// `[target.scope]` as the API shows and takes it: the five keys the
 /// config accepts, and no other.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -46,6 +242,8 @@ use crate::domain::{redacted_url, Address, HeartbeatToken};
 pub struct ScopeFields {
     /// A Proxmox guest, `<node>/<ct|vm>/<vmid>`, as in "pve1/ct/101".
     pub guest: Option<String>,
+    /// A Proxmox node name, as in "pve1".
+    pub node: Option<String>,
     /// The name of the host target whose exporter reports `units` and
     /// `containers`.
     pub exporter: Option<String>,
@@ -62,6 +260,7 @@ impl ScopeFields {
     fn section(&self) -> ScopeSection {
         ScopeSection {
             guest: self.guest.clone(),
+            node: self.node.clone(),
             exporter: self.exporter.clone(),
             units: self.units.clone(),
             containers: self.containers.clone(),
@@ -72,6 +271,7 @@ impl ScopeFields {
     fn of(section: &ScopeSection) -> Self {
         Self {
             guest: section.guest.clone(),
+            node: section.node.clone(),
             exporter: section.exporter.clone(),
             units: section.units.clone(),
             containers: section.containers.clone(),
@@ -163,9 +363,10 @@ pub struct TargetInput {
     /// ones are dropped first; a scope that then names nothing removes the
     /// table, as `null` does. A scope the daemon would report or ignore is
     /// a 400 whose message has `[target.scope]` in it: a `guest` that is
-    /// not `<node>/<ct|vm>/<vmid>`, `units` or `containers` with no
+    /// not `<node>/<ct|vm>/<vmid>`, a `node` with `/` or empty, both `guest`
+    /// and `node`, `units` or `containers` with no
     /// `exporter`, an `exporter` with neither, or an `exporter` that is not
-    /// a running target. A key other than the four is a 422.
+    /// a running target. A key other than the five is a 422.
     #[serde(default, with = "nullable")]
     #[cfg_attr(feature = "ts", ts(type = "ScopeFields | null", optional))]
     pub scope: Option<Option<ScopeFields>>,

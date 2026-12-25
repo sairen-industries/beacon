@@ -115,6 +115,7 @@ async fn start(
         CONFIGURED_PLUGIN_IDS,
         &PluginDeps {
             checkins: Arc::new(StoreCheckIns::new(Arc::clone(store), Utc::now())),
+            proxmox: None,
         },
     )
     .unwrap();

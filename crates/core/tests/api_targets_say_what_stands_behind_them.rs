@@ -80,6 +80,7 @@ fn state_with(config: &str) -> (tempfile::TempDir, AppState) {
         config_path: path,
         plugins: Arc::new(Vec::new()),
         metrics_token: None,
+        display_token: None,
         retention: beacon_core::config::StoreSection::default().retention,
     };
     (dir, state)
@@ -182,6 +183,7 @@ async fn the_config_view_shows_the_scope_as_written() {
         media["scope"],
         json!({
             "guest": "pve1/ct/102",
+            "node": null,
             "exporter": "media-ct",
             "units": ["media.service"],
             "containers": ["media"],
@@ -204,7 +206,7 @@ async fn a_save_sets_a_scope_on_the_right_target() {
         "media-ct",
         &json!({
             "name": "media-ct",
-            "scope": {"guest": "pve1/ct/102", "exporter": null, "units": [], "containers": []},
+            "scope": {"guest": "pve1/ct/102", "node": null, "exporter": null, "units": [], "containers": []},
         }),
     )
     .await;
@@ -244,6 +246,7 @@ async fn a_created_target_keeps_its_scope() {
     let (_dir, state) = state();
     let scope = json!({
         "guest": "pve/vm/200",
+        "node": null,
         "exporter": "media-ct",
         "units": ["go2rtc.service"],
         "containers": [],
@@ -366,6 +369,14 @@ async fn a_scope_the_daemon_would_report_or_ignore_is_refused() {
             r#"target 'app02' is invalid: [target.scope] guest "pve/105" is not <node>/<ct|vm>/<vmid>, as in "pve1/ct/101""#,
         ),
         (
+            json!({"node": "pve/1"}),
+            r#"target 'app02' is invalid: [target.scope] node "pve/1" is not a Proxmox node name without '/'"#,
+        ),
+        (
+            json!({"guest": "pve1/ct/101", "node": "pve1"}),
+            "target 'app02' is invalid: [target.scope] sets both guest and node; set only one of them",
+        ),
+        (
             json!({"units": ["app02.service"]}),
             "target 'app02' is invalid: [target.scope] lists units or containers but names no \
              exporter (the host target whose exporter reports them)",
@@ -402,6 +413,17 @@ async fn a_scope_the_daemon_would_report_or_ignore_is_refused() {
     assert!(text.contains("[target.scope]"), "{text}");
     assert!(text.contains("cam"), "{text}");
     assert_eq!(file(&state), before);
+}
+
+#[tokio::test]
+async fn a_node_scope_is_saved_and_shown() {
+    let (_dir, state) = state();
+    let scope =
+        json!({"guest": null, "node": "pve1", "exporter": null, "units": [], "containers": []});
+    let (code, body) = put(&state, "app02", &json!({"name": "app02", "scope": scope})).await;
+    assert_eq!(code, 200, "{body}");
+    assert_eq!(loaded_scope_keys(&state, "app02"), ["proxmox:node/pve1"]);
+    assert_eq!(view(&state, "app02").await["scope"], scope);
 }
 
 #[tokio::test]
@@ -631,7 +653,7 @@ async fn deleting_an_exporter_target_leaves_the_scopes_that_name_it() {
 #[tokio::test]
 async fn the_forms_body_is_saved_and_its_refusal_reads_as_the_form_expects() {
     // `BODY` in ui/src/targets.scope.trace.test.ts.
-    const BODY: &str = r#"{"name":"app02","scope":{"guest":"pve1/ct/101","exporter":"media-ct","units":["media.service"],"containers":[]}}"#;
+    const BODY: &str = r#"{"name":"app02","scope":{"guest":"pve1/ct/101","node":null,"exporter":"media-ct","units":["media.service"],"containers":[]}}"#;
     // `REFUSAL` in ui/src/targets.scope.trace.test.ts. The form
     // (ui/src/lib/target-form.ts, `scopeRefusal`) shows what follows
     // `[target.scope] ` under the exporter field.

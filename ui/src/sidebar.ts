@@ -30,11 +30,11 @@ import { sidebarEntries, worstEntry } from "./lib/sidebar";
 import { STATUS_GLYPH } from "./lib/status";
 
 /// Which top-level screen is in the main pane.
-export type Route = "overview" | "reports" | "target" | "settings" | "new";
+export type Route = "overview" | "reports" | "display" | "target" | "settings" | "new";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-type NavIconKind = "overview" | "reports" | "add" | "settings";
+type NavIconKind = "overview" | "reports" | "display" | "add" | "settings";
 
 /// Minimal 16px stroke icon built via createElementNS (CSP-safe, aria-hidden).
 function navIcon(kind: NavIconKind): SVGSVGElement {
@@ -48,6 +48,7 @@ function navIcon(kind: NavIconKind): SVGSVGElement {
   const paths: Record<NavIconKind, string[]> = {
     overview: ["M2 3h5v4H2z", "M9 3h5v6H9z", "M2 9h5v4H2z", "M9 11h5v2H9z"],
     reports: ["M3 13V7", "M8 13V3", "M13 13V9", "M1.5 13.5h13"],
+    display: ["M1.8 2.8h12.4v8.2H1.8z", "M5.5 13.5h5", "M8 11v2.5", "M4.2 7h2l1-2 1.6 4 1-2h2"],
     add: ["M8 3v10", "M3 8h10"],
     settings: ["M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z", "M8 1.8v1.7", "M8 12.5v1.7", "M1.8 8h1.7", "M12.5 8h1.7", "M3.6 3.6l1.2 1.2", "M11.2 11.2l1.2 1.2", "M12.4 3.6l-1.2 1.2", "M4.8 11.2l-1.2 1.2"],
   };
@@ -121,6 +122,9 @@ export function createSidebar(): {
 
   const reports = pageLink("#/reports", "Reports", "reports");
   nav.appendChild(reports);
+
+  const display = pageLink("#/display", "Display", "display");
+  nav.appendChild(display);
 
   const headingRow = document.createElement("div");
   headingRow.className = "sidebar-heading-row";
@@ -236,6 +240,7 @@ export function createSidebar(): {
     updateTopbar(s);
     setCurrent(overview, route === "overview");
     setCurrent(reports, route === "reports");
+    setCurrent(display, route === "display");
     setCurrent(add, route === "new");
     setCurrent(settings, route === "settings");
 

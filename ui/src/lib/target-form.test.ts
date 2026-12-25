@@ -69,6 +69,7 @@ describe("defaultPlaceholder", () => {
 /// media's scope as `GET /api/targets/media/config` shows it.
 const FRIGATE_SCOPE: ScopeFields = {
   guest: "pve1/ct/102",
+  node: null,
   exporter: "media-ct",
   units: ["media.service", "mosquitto.service"],
   containers: ["media"],
@@ -78,13 +79,15 @@ describe("the scope fields", () => {
   it("scope_text_joins_lists_and_is_blank_for_none", () => {
     expect(scopeText(FRIGATE_SCOPE)).toEqual({
       guest: "pve1/ct/102",
+      node: "",
       exporter: "media-ct",
       units: "media.service, mosquitto.service",
       containers: "media",
     });
-    expect(scopeText(null)).toEqual({ guest: "", exporter: "", units: "", containers: "" });
-    expect(scopeText({ guest: null, exporter: null, units: [], containers: [] })).toEqual({
+    expect(scopeText(null)).toEqual({ guest: "", node: "", exporter: "", units: "", containers: "" });
+    expect(scopeText({ guest: null, node: null, exporter: null, units: [], containers: [] })).toEqual({
       guest: "",
+      node: "",
       exporter: "",
       units: "",
       containers: "",
@@ -111,29 +114,37 @@ describe("the scope fields", () => {
   });
 
   it("a_blanked_scope_sends_null_and_a_never_set_one_is_omitted", () => {
-    const blank = { guest: "", exporter: " ", units: "", containers: " , " };
+    const blank = { guest: "", node: "", exporter: " ", units: "", containers: " , " };
     expect(scopeToSend(blank, FRIGATE_SCOPE)).toBeNull();
     expect(scopeToSend(blank, null)).toBeUndefined();
     expect(scopeToSend(scopeText(null), null)).toBeUndefined();
   });
 
-  it("a_typed_scope_sends_all_four_fields", () => {
+  it("a_typed_scope_sends_all_five_fields", () => {
     expect(scopeToSend({ ...scopeText(null), guest: " pve1/ct/101 " }, null)).toEqual({
       guest: "pve1/ct/101",
+      node: null,
       exporter: null,
       units: [],
       containers: [],
     });
     expect(
-      scopeToSend({ guest: "", exporter: "media-ct", units: "media.service", containers: "media,go2rtc" }, FRIGATE_SCOPE),
-    ).toEqual({ guest: null, exporter: "media-ct", units: ["media.service"], containers: ["media", "go2rtc"] });
+      scopeToSend({ guest: "", node: "", exporter: "media-ct", units: "media.service", containers: "media,go2rtc" }, FRIGATE_SCOPE),
+    ).toEqual({ guest: null, node: null, exporter: "media-ct", units: ["media.service"], containers: ["media", "go2rtc"] });
   });
 
   it("a_scope_whose_config_never_loaded_is_never_sent", () => {
-    // After a failed load the form shows four blank fields it never
+    // After a failed load the form shows five blank fields it never
     // filled: sending them, or `null`, would replace a table it never saw.
     expect(scopeToSend(scopeText(null), undefined)).toBeUndefined();
     expect(scopeToSend({ ...scopeText(null), guest: "pve1/ct/101" }, undefined)).toBeUndefined();
+    expect(scopeToSend({ ...scopeText(null), node: " pve1 " }, null)).toEqual({
+      guest: null,
+      node: "pve1",
+      exporter: null,
+      units: [],
+      containers: [],
+    });
   });
 
   it("a_scope_refusal_names_its_field", () => {
@@ -142,10 +153,12 @@ describe("the scope fields", () => {
     // them (`a_scope_the_daemon_would_report_or_ignore_is_refused`).
     const refused = (words: string) => scopeRefusal(`target 'app02' is invalid: [target.scope] ${words}`);
     const guest = 'guest "pve/105" is not <node>/<ct|vm>/<vmid>, as in "pve1/ct/101"';
+    const node = 'node "pve/1" is not a Proxmox node name without \'/\'';
     const noExporter = "lists units or containers but names no exporter (the host target whose exporter reports them)";
     const nothingListed = "names an exporter but lists no units or containers";
     const notRunning = 'exporter "app01" is not a running target';
     expect(refused(guest)).toEqual({ field: "guest", text: guest });
+    expect(refused(node)).toEqual({ field: "node", text: node });
     expect(refused(noExporter)).toEqual({ field: "exporter", text: noExporter });
     expect(refused(nothingListed)).toEqual({ field: "exporter", text: nothingListed });
     expect(refused(notRunning)).toEqual({ field: "exporter", text: notRunning });

@@ -420,6 +420,9 @@ fn scope_keys(scope: &ScopeSection) -> Vec<(&'static str, toml::Value)> {
     if let Some(guest) = &scope.guest {
         keys.push(("guest", toml::Value::String(guest.clone())));
     }
+    if let Some(node) = &scope.node {
+        keys.push(("node", toml::Value::String(node.clone())));
+    }
     if let Some(exporter) = &scope.exporter {
         keys.push(("exporter", toml::Value::String(exporter.clone())));
     }

@@ -58,6 +58,15 @@ struct Args {
     #[arg(long, env = "BEACON_METRICS_TOKEN", hide_env_values = true)]
     metrics_token: Option<String>,
 
+    /// Read-only bearer token that unlocks the always-on display endpoints
+    /// (`GET` on status, incidents, timeline, uptime, silences, and target
+    /// series/uptime) for a wall screen or kiosk without exposing settings,
+    /// target configs, `/metrics`, or any writes. It does not allow a
+    /// non-loopback listen address: only `--api-token` does. An empty value
+    /// counts as unset.
+    #[arg(long, env = "BEACON_DISPLAY_TOKEN", hide_env_values = true)]
+    display_token: Option<String>,
+
     /// A read-only Proxmox API token, `user@realm!tokenid=secret`, for the
     /// cause verifier's Proxmox evidence. It is used only together with
     /// `[evidence.proxmox]` in the config, which says where Proxmox is;
@@ -194,8 +203,16 @@ async fn main() -> anyhow::Result<()> {
     // start: a check-in sent while BEACON was down was never received, so
     // a heartbeat's missed deadline counts only from here.
     let started = chrono::Utc::now();
+    let (proxmox_source, proxmox_warnings) =
+        wiring::build_proxmox_source(&evidence_section, args.proxmox_token.as_deref());
+    for warning in &proxmox_warnings {
+        warn!("{warning}");
+    }
     let deps = wiring::PluginDeps {
         checkins: Arc::new(StoreCheckIns::new(Arc::clone(&store), started)),
+        proxmox: proxmox_source
+            .clone()
+            .map(|source| source as Arc<dyn beacon_core::proxmox_telemetry::ProxmoxTelemetry>),
     };
     let (plugins, host_plugin) =
         wiring::load_plugins_with_host(wiring::CONFIGURED_PLUGIN_IDS, &deps)?;
@@ -228,9 +245,9 @@ async fn main() -> anyhow::Result<()> {
 
     // After the store, before the supervisor: the supervisor's probes offer
     // to the host's feed from their first Down.
-    let (sources, evidence_warnings) = wiring::evidence_sources(
+    let (sources, evidence_warnings) = wiring::evidence_sources_with_proxmox(
         &evidence_section,
-        args.proxmox_token.as_deref(),
+        proxmox_source,
         &plugins,
         host_plugin.as_deref(),
     );
@@ -289,6 +306,11 @@ async fn main() -> anyhow::Result<()> {
         }
     }
 
+    let display_token = listen::configured_token(args.display_token.clone());
+    if display_token.is_some() {
+        info!("read-only display token configured");
+    }
+
     let state = AppState {
         store: Arc::clone(&store),
         targets: shared_targets,
@@ -298,6 +320,7 @@ async fn main() -> anyhow::Result<()> {
         config_path: args.config.clone(),
         plugins: Arc::new(plugins),
         metrics_token: args.metrics_token.clone(),
+        display_token,
         retention,
     };
 

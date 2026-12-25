@@ -26,6 +26,7 @@ import {
   UnansweredWriteError,
   type AnalystStatusEntry,
   type DefaultsView,
+  type ExporterProbeResponse,
   type TargetInput,
   type HistoryEntry,
   type MetricStatus,
@@ -1597,6 +1598,12 @@ function scopeGroup(): { section: HTMLElement; fields: Record<keyof ScopeText, S
       "node/ct or vm/id, e.g. pve1/ct/101",
       "Read from Proxmox. Needs [evidence.proxmox] in beacon.toml and BEACON_PROXMOX_TOKEN; without them it is saved but cannot be checked.",
     ),
+    node: add(
+      "Proxmox node",
+      "scope-node",
+      "node name, e.g. pve1",
+      "Read from Proxmox for host CPU, memory and disk telemetry. Set either guest or node, not both.",
+    ),
     exporter: add(
       "Host target with the exporter",
       "scope-exporter",
@@ -1693,7 +1700,7 @@ interface SettingsPart {
 ///
 /// Advanced also holds "What stands behind it", the target's
 /// `[target.scope]`, for a website and a host. It is sent whole by the same
-/// rule (`scopeToSend`): untouched it is not sent, all four fields blank
+/// rule (`scopeToSend`): untouched it is not sent, all five fields blank
 /// removes a configured scope, and it is disabled and never sent while an
 /// edit's configuration has not loaded. The server checks it; a refusal is
 /// shown under the field it names as well as in the banner above Save.
@@ -1826,6 +1833,139 @@ export function renderTargetForm(root: HTMLElement, existingName?: string): void
   // the form never saw is removed.
   let loaded: TargetConfigView | null = null;
   let kind: TargetKind = "url";
+  let probeSeq = 0;
+  const probedHosts = new Set<string>();
+
+  /// Attach the exporter auto-detect action row, status note and install hint
+  /// under the host plugin's Exporter URL field.
+  function attachExporterDetect(exporterInput: HTMLInputElement): void {
+    const fieldWrapper = exporterInput.closest<HTMLElement>(".field");
+    const fieldRow = exporterInput.closest<HTMLElement>(".field-row");
+    if (fieldWrapper === null || fieldRow === null) return;
+
+    const actionRow = document.createElement("div");
+    actionRow.className = "exporter-action-row";
+    const detectButton = button("Detect exporter", "secondary");
+    actionRow.appendChild(detectButton);
+
+    const statusNote = document.createElement("p");
+    statusNote.className = "exporter-status";
+    statusNote.setAttribute("aria-live", "polite");
+    statusNote.hidden = true;
+
+    const hintDetails = document.createElement("details");
+    hintDetails.className = "exporter-hint";
+    hintDetails.hidden = true;
+    const hintSummary = document.createElement("summary");
+    hintSummary.textContent =
+      "No exporter found on :9100 or :9182 — how to enable CPU, RAM & Disk rings";
+    hintDetails.appendChild(hintSummary);
+
+    const hintBody = document.createElement("div");
+    hintBody.className = "exporter-hint-body";
+    const installLine = document.createElement("p");
+    installLine.textContent = "Debian/Ubuntu: ";
+    const installCode = document.createElement("code");
+    installCode.textContent = "sudo apt install prometheus-node-exporter";
+    installLine.appendChild(installCode);
+    hintBody.appendChild(installLine);
+
+    const systemdLine = document.createElement("p");
+    systemdLine.textContent = "Enable service checks: ";
+    const systemdCode = document.createElement("code");
+    systemdCode.textContent =
+      'echo \'ARGS="--collector.systemd"\' | sudo tee /etc/default/prometheus-node-exporter && sudo systemctl restart prometheus-node-exporter';
+    systemdLine.appendChild(systemdCode);
+    hintBody.appendChild(systemdLine);
+
+    const dockerLine = document.createElement("p");
+    dockerLine.textContent = "BEACON host itself: ";
+    const dockerCode = document.createElement("code");
+    dockerCode.textContent = "docker compose --profile host-metrics up -d";
+    dockerLine.appendChild(dockerCode);
+    hintBody.appendChild(dockerLine);
+
+    const recheckButton = button("Re-check", "secondary");
+    hintBody.appendChild(recheckButton);
+    hintDetails.appendChild(hintBody);
+
+    fieldRow.insertAdjacentElement("afterend", actionRow);
+    actionRow.insertAdjacentElement("afterend", statusNote);
+    statusNote.insertAdjacentElement("afterend", hintDetails);
+
+    function setStatus(text: string): void {
+      statusNote.textContent = text;
+      statusNote.hidden = text === "";
+    }
+
+    function detectedText(response: ExporterProbeResponse): string {
+      const windows = response.platform === "windows_exporter";
+      const port = windows ? ":9182" : ":9100";
+      const name = windows ? "windows_exporter" : "node_exporter";
+      if (response.has_services) {
+        const collector = windows ? "service collector active" : "systemd collector active";
+        return `Detected ${name} on ${port} (${collector})`;
+      }
+      const hint = windows
+        ? "enable the service collector for service checks"
+        : "add --collector.systemd for service checks";
+      return `Detected ${name} on ${port} (${hint})`;
+    }
+
+    async function runProbe(explicit: boolean): Promise<void> {
+      const host = hostField.input.value.trim();
+      if (host === "") {
+        if (explicit) setStatus("Enter a host to detect its exporter.");
+        return;
+      }
+      probedHosts.add(host);
+      const seq = ++probeSeq;
+      detectButton.disabled = true;
+      recheckButton.disabled = true;
+      try {
+        const response = await api.probeExporter(host);
+        if (seq !== probeSeq) return;
+        if (response.found && response.url !== null) {
+          if (explicit || exporterInput.value.trim() === "") {
+            exporterInput.value = response.url;
+            exporterInput.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          hintDetails.hidden = true;
+          hintDetails.open = false;
+          setStatus(detectedText(response));
+        } else {
+          setStatus("");
+          hintDetails.hidden = false;
+        }
+      } catch {
+        if (seq !== probeSeq) return;
+        setStatus("Could not probe exporter.");
+      } finally {
+        if (seq === probeSeq) {
+          detectButton.disabled = false;
+          recheckButton.disabled = false;
+        }
+      }
+    }
+
+    detectButton.addEventListener("click", () => {
+      void runProbe(true);
+    });
+    recheckButton.addEventListener("click", () => {
+      void runProbe(true);
+    });
+    hostField.input.addEventListener("input", () => {
+      probeSeq += 1;
+      detectButton.disabled = false;
+      recheckButton.disabled = false;
+    });
+    hostField.input.addEventListener("blur", () => {
+      if (kind !== "host") return;
+      const host = hostField.input.value.trim();
+      if (host === "" || exporterInput.value.trim() !== "" || probedHosts.has(host)) return;
+      void runProbe(false);
+    });
+  }
   /// The settings parts of the plugins that can apply to the chosen kind.
   function applicableSettings(): SettingsPart[] {
     const applicable = new Set(manifestsFor(kind, settingsForms.map((s) => s.manifest)));
@@ -1985,6 +2125,12 @@ export function renderTargetForm(root: HTMLElement, existingName?: string): void
         section.appendChild(handle.element);
         settingsSection.appendChild(section);
         settingsForms.push({ manifest, fields: main, section, handle });
+        if (manifest.plugin_id === "host") {
+          const exporterInput = handle.element.querySelector<HTMLInputElement>(
+            "#settings-schema-field-exporter-url",
+          );
+          if (exporterInput !== null) attachExporterDetect(exporterInput);
+        }
         if (manifest.plugin_id === "web-vitals") {
           const headersHeading = section.querySelector("#metric-heading-main-web-vitals-headers");
           if (headersHeading) headersHeading.insertAdjacentElement("afterend", plainHttpHint);

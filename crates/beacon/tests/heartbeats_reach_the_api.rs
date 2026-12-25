@@ -96,6 +96,7 @@ async fn wire_started(
         CONFIGURED_PLUGIN_IDS,
         &PluginDeps {
             checkins: Arc::new(StoreCheckIns::new(Arc::clone(&store), started)),
+            proxmox: None,
         },
     )
     .unwrap();

@@ -39,8 +39,10 @@ export type {
   AnswerView,
   ChangeEventView,
   DefaultsView,
+  DetectedExporterPlatform,
   EmailInput,
   EmailView,
+  ExporterProbeResponse,
   FieldKind,
   HistoryEntry,
   IncidentCauseView,
@@ -82,6 +84,7 @@ export type {
 import type {
   AnalystStatusEntry,
   AnswerInput,
+  ExporterProbeResponse,
   HistoryEntry,
   IncidentCauseView,
   IncidentView,
@@ -434,6 +437,14 @@ export const api = {
     }),
   deleteTarget: (name: string) =>
     req<void>(`/api/targets/${encodeURIComponent(name)}`, { method: "DELETE" }),
+  /// Probe a bare hostname/IP for node_exporter (:9100) or windows_exporter
+  /// (:9182). Invalid hosts are an ApiError (400); no exporter found is a
+  /// normal response with `found: false`.
+  probeExporter: (host: string) =>
+    req<ExporterProbeResponse>("/api/targets/probe-exporter", {
+      method: "POST",
+      body: JSON.stringify({ host }),
+    }),
   plugins: () => req<UiManifest[]>("/api/plugins"),
   /// Send one test alert through every saved notifier: one result per
   /// channel, an empty list when none is configured.

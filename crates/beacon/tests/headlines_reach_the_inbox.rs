@@ -96,6 +96,7 @@ to = ["oncall@example.com"]
         CONFIGURED_PLUGIN_IDS,
         &PluginDeps {
             checkins: Arc::new(StoreCheckIns::new(Arc::clone(&store), chrono::Utc::now())),
+            proxmox: None,
         },
     )
     .unwrap();

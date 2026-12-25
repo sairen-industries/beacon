@@ -47,6 +47,8 @@ pub enum ScopeItem {
         kind: GuestKind,
         vmid: u32,
     },
+    /// A Proxmox hypervisor node.
+    Node { node: String },
     /// A systemd unit on the host whose exporter is target `exporter`.
     Unit { exporter: TargetId, name: String },
     /// A Docker container on the host whose exporter is target `exporter`.
@@ -62,6 +64,7 @@ impl ScopeItem {
             ScopeItem::Guest { node, kind, vmid } => {
                 format!("proxmox:{node}/{}/{vmid}", kind.tag())
             }
+            ScopeItem::Node { node } => format!("proxmox:node/{node}"),
             ScopeItem::Unit { exporter, name } => format!("systemd:{}/{name}", exporter.0),
             ScopeItem::Container { exporter, name } => format!("docker:{}/{name}", exporter.0),
         }
@@ -88,6 +91,18 @@ impl ScopeItem {
             node: (*node).to_string(),
             kind,
             vmid,
+        })
+    }
+
+    /// A Proxmox node from its name, such as "pve1". Err says what is wrong.
+    pub fn parse_node(raw: &str) -> Result<Self, String> {
+        if raw.is_empty() || raw.contains('/') {
+            return Err(format!(
+                "node {raw:?} is not a Proxmox node name without '/'"
+            ));
+        }
+        Ok(ScopeItem::Node {
+            node: raw.to_string(),
         })
     }
 }
@@ -471,6 +486,22 @@ mod tests {
                 ScopeItem::parse_guest(bad).is_err(),
                 "{bad} should not parse"
             );
+        }
+    }
+    #[test]
+    fn a_node_parses_and_keys_as_proxmox_node() {
+        assert_eq!(
+            ScopeItem::parse_node("pve1").unwrap(),
+            ScopeItem::Node {
+                node: "pve1".into()
+            }
+        );
+        assert_eq!(
+            ScopeItem::parse_node("pve1").unwrap().key(),
+            "proxmox:node/pve1"
+        );
+        for bad in ["", "pve/1", "/pve"] {
+            assert!(ScopeItem::parse_node(bad).is_err(), "{bad:?}");
         }
     }
 }

@@ -172,6 +172,7 @@ fn every_field(name: &str) -> TargetSection {
         settings,
         scope: Some(ScopeSection {
             guest: Some("pve1/ct/101".into()),
+            node: None,
             exporter: Some("box".into()),
             units: vec!["nginx.service".into()],
             containers: vec!["shop".into()],

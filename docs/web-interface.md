@@ -17,6 +17,8 @@ tool must never expose unauthenticated config-write access by accident. Set
 `/api/*` request except `/api/health` and `/api/ready`. The GUI itself
 prompts for the token and stores it in the browser's local storage.
 `/metrics` has its own token -- see "[Monitoring BEACON](monitoring-beacon.md)".
+For unattended wall monitors or Raspberry Pi kiosks, `#/display` can use a
+separate read-only `BEACON_DISPLAY_TOKEN` (see "[Always-on display](#always-on-display-display)" below).
 
 An empty `BEACON_API_TOKEN` counts as unset: BEACON stays on loopback (or
 refuses to start, when `BEACON_LISTEN` is a non-loopback address), and its
@@ -94,6 +96,64 @@ loopback address there too: a specific IP such as `172.17.0.2:9000` is not
 reachable on loopback, and the container reports unhealthy while BEACON is
 serving. If you change the port, publish that port with `-p` instead of 8080.
 
+## Always-on display (`#/display`)
+
+Open `#/display` (or `#/wall`, or click **Display** in the sidebar) for a
+full-viewport, zero-config 16:9 Pitwall wallboard designed for always-on
+monitors, TVs and Raspberry Pi kiosks — zero vertical scrolling on desktop
+(`>= 1024px`) and automatic vertical stacking on narrow screens.
+
+- **Zero-config Pitwall composition:** The layout stays rock-steady between
+  healthy and fault states and composes itself strictly from the targets you
+  monitor:
+  - **Left column — Host Instruments (`01`):** Concentric 3-ring radar gauges
+    (`CPU`, `RAM`, `Disk`), disk I/O %, free memory, fill forecast (`STABLE` /
+    `FILLS IN 14H`), Prometheus scrape latency, and service LED pips for every
+    host exposing `node_exporter` / `windows_exporter`, or any target linked to
+    a Proxmox guest/node scope when `[evidence.proxmox]` is configured. When you
+    have no host telemetry configured (neither exporters nor Proxmox-scoped
+    targets), this column collapses cleanly into a 2-column wall (and when you
+    have more than 8 targets or more than 3 waterfall URLs, the Availability
+    Matrix and HTTP Waterfall expand automatically to two-column grids so large
+    fleets fit without crowding).
+  - **Center column — Hero KPI Strip, Smart Scope, 24h Availability Matrix & HTTP Waterfall:**
+    Top KPIs show 24h availability, median/P95 latency, Disk Horizon (or Min
+    TLS/Domain Expiry when URL-only) and Tracked Services (or 30d SLA). The
+    single-unit Telemetry Scope automatically plots 24h host CPU when healthy,
+    endpoint latency when URL-only, or switches to a dashed **Disk Exhaustion
+    Forecast** hitting `100% CAPACITY LIMIT` (or faulting latency traces) during
+    an incident. Below sit a segmented 24h Availability Matrix and a stacked
+    `DNS / TCP / TLS / TTFB` HTTP Timing Waterfall.
+  - **Right column — Cause Verifier & Readiness:** A vertical forensic timeline
+    showing active verified outages (`PROXMOX`, `SYSTEMD`, `DOCKER`, `PROMETHEUS`
+    evidence + `ALSO DOWN` correlation) during faults or recent resolved causes
+    when nominal, anchored by TLS/domain expiry progress bars and scheduled
+    heartbeat check-in status.
+
+### What lights up each panel
+
+| Display panel | What you configure to populate it | Guide |
+|---|---|---|
+| **Host Instruments** (concentric CPU/RAM/Disk rings), **Disk Exhaustion Forecast**, **Service LEDs** | Add a **Host** target with Prometheus `node_exporter` (port `9100`) or `windows_exporter` (port `9182`); on a Docker host running BEACON, `docker compose --profile host-metrics up -d` starts a sidecar at `http://node-exporter:9100/metrics`. Or link any Host/URL target to a Proxmox `guest` or `node` scope with `[evidence.proxmox]` configured — no exporter needed (`node_exporter` still wins when both are set) | [Host resources](host.md) |
+| **HTTP Timing Waterfall** (`DNS / TCP / TLS / TTFB`) & **TLS / Domain Expiry** bars | Add **Website (URL)** targets (`https://` for TLS cert bars) | [Configuration](configuration.md#web-vitalsuptime) |
+| **Cause Verifier** forensic proofs (`CRASH`, `CLEAN STOP`, `PLANNED STOP`) | Link Proxmox, systemd or Docker scope on targets in the edit form or `beacon.toml` | [Why it went down](cause-verifier.md) |
+| **Scheduled Jobs** (`ON SCHEDULE`) | Add **Heartbeat** targets for cron jobs and backups | [Heartbeats](heartbeats.md) |
+
+- **Kiosk controls:** Hovering the top-right header reveals **Fullscreen** and
+  **Exit**; both and the cursor auto-hide after 3 seconds of mouse stillness.
+  Press `f` to toggle fullscreen, or `Escape` (when not fullscreen) to return to `#/`.
+- **Read-only `BEACON_DISPLAY_TOKEN`:** Set `BEACON_DISPLAY_TOKEN` (or
+  `--display-token`) to give wall screens a read-only credential instead of
+  `BEACON_API_TOKEN`. On the kiosk browser, open `http://<host>:8080/#/display`
+  and enter `BEACON_DISPLAY_TOKEN` at the standard token prompt (stored in the
+  browser's local storage so reboots stay signed in). It unlocks strictly `GET`
+  on `/api/status`, `/api/incidents`, `/api/timeline`, `/api/uptime`,
+  `/api/silences`, `/api/targets/{id}/series`, and `/api/targets/{id}/uptime`,
+  and returns `401` on `/api/settings`, `/api/targets/{id}/config`,
+  `/api/targets/probe-exporter`, `/metrics`, and every write endpoint. Like
+  `BEACON_METRICS_TOKEN`, it does not allow binding non-loopback without
+  `BEACON_API_TOKEN`, and an empty value counts as unset.
+
 ## Dashboard
 
 The dashboard is a fixed frame: a **sidebar** on the left and a main pane
@@ -126,7 +186,7 @@ confirmed state in the text; a skipped check whose confirmed state is down
 stays down.
 
 **The sidebar**, top to bottom: the BEACON wordmark, **Overview** (`#/`),
-**Reports** (`#/reports`), **Targets**, **Add target** (`#/targets/new`)
+**Reports** (`#/reports`), **Display** (`#/display`), **Targets**, **Add target** (`#/targets/new`)
 and **Settings** (`#/settings`). Each target shows one icon, its *worst* metric's state, and
 its name, and links to its page; the target on screen is highlighted. The
 list is sorted by name, ignoring case, so a target never moves when its
@@ -569,15 +629,15 @@ timeout or degraded threshold.
 
 **What stands behind it.** Advanced also holds the target's
 `[target.scope]`, which the cause verifier reads when the target goes
-down (see "[The cause verifier](cause-verifier.md)"). It has four fields: **Proxmox guest**
-(`pve1/ct/101`), **Host target with the exporter** (the name of a host
-target), and **systemd units** and **Docker containers**, each a list
-separated by commas. The group shows for a website and a host; a
+down (see "[The cause verifier](cause-verifier.md)"). It has five fields: **Proxmox guest**
+(`pve1/ct/101`), **Proxmox node** (`pve1`), **Host target with the exporter**
+(the name of a host target), and **systemd units** and **Docker containers**,
+each a list separated by commas. The group shows for a website and a host; a
 heartbeat is never diagnosed, so its form has none and a save keeps
 whatever scope it has. Left untouched, the scope is not sent. Emptying all
-four fields removes `[target.scope]` from `beacon.toml`. BEACON checks the
+five fields removes `[target.scope]` from `beacon.toml`. BEACON checks the
 scope when you save, and a refusal appears under the field it is about
-(the guest, or the exporter for anything about the exporter or its
+(the guest, node, or the exporter for anything about the exporter or its
 lists) as well as above the Save button. Whether Proxmox or the exporter
 can be read is not checked on save: the notes under the two fields say
 what each needs.
@@ -594,11 +654,16 @@ when the configuration could not be loaded too: the URL field is then
 empty, and left empty it keeps the configured URL. To change the URL, type the whole new
 one, credentials included.
 
-**Website or host.** The add and edit forms ask **What to check**:
-**Website (URL)** shows the URL field, and **Host** shows a Host field
-(a DNS name or IP address) and an optional Port field (1-65535); emptying
-a configured port and saving removes it. Editing a
-host target opens on Host. Only the plugin settings that can apply to the
+**Website, host or heartbeat.** The add and edit forms ask **What to check**:
+**Website (URL)** shows the URL field, **Host** shows a Host field
+(a DNS name or IP address) and an optional Port field (1-65535; emptying
+a configured port and saving removes it), and **Heartbeat** creates a scheduled
+check-in target with a generated ping URL (see "[Heartbeats](heartbeats.md)"). Editing a
+host target opens on Host. On Host targets, leaving the Exporter URL blank and
+moving focus off the Host field (or clicking **Detect exporter**) automatically
+probes `:9100/metrics` and `:9182/metrics` via `POST /api/targets/probe-exporter`,
+filling the URL when an exporter answers or revealing an inline install hint
+with a **Re-check** button when neither answers. Only the plugin settings that can apply to the
 chosen kind are shown -- Web Vitals for a website, Network and Host for a
 host --
 and switching kind hides the other kind's settings, which are then not

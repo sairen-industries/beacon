@@ -69,6 +69,7 @@ fn state_for_full(
         config_path: path,
         plugins: Arc::new(Vec::new()),
         metrics_token: None,
+        display_token: None,
         retention: beacon_core::config::StoreSection::default().retention,
     }
 }
@@ -312,6 +313,7 @@ async fn a_target_that_was_already_running_stays_listed_after_a_failing_reload()
         config_path: path,
         plugins: Arc::new(Vec::new()),
         metrics_token: None,
+        display_token: None,
         retention: beacon_core::config::StoreSection::default().retention,
     };
 
@@ -373,6 +375,7 @@ async fn a_corrupt_config_on_disk_is_a_server_error_not_a_bad_request() {
         config_path: path.clone(),
         plugins: Arc::new(Vec::new()),
         metrics_token: None,
+        display_token: None,
         retention: beacon_core::config::StoreSection::default().retention,
     };
 
@@ -830,6 +833,7 @@ async fn a_configured_target_that_cannot_be_built_is_listed_after_a_reload() {
         config_path: path,
         plugins: Arc::new(Vec::new()),
         metrics_token: None,
+        display_token: None,
         retention: beacon_core::config::StoreSection::default().retention,
     };
 

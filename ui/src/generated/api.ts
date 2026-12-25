@@ -143,6 +143,11 @@ degraded_threshold: number,
 alert_cooldown: string, };
 
 /**
+ * Which Prometheus exporter answered on a host.
+ */
+export type DetectedExporterPlatform = "node_exporter" | "windows_exporter";
+
+/**
  * Email settings as the form submits them.
  */
 export type EmailInput = { 
@@ -207,6 +212,11 @@ to: Array<string>,
  * Whether a password is in effect, from the file or the environment.
  */
 password_set: boolean, };
+
+/**
+ * What `POST /api/targets/probe-exporter` found on a host.
+ */
+export type ExporterProbeResponse = { found: boolean, url: string | null, platform: DetectedExporterPlatform | null, has_services: boolean, };
 
 /**
  * What kind of input a settings field needs.
@@ -519,7 +529,7 @@ unit: Unit,
 label: string, };
 
 /**
- * `[target.scope]` as the API shows and takes it: the four keys the
+ * `[target.scope]` as the API shows and takes it: the five keys the
  * config accepts, and no other.
  */
 export type ScopeFields = { 
@@ -527,6 +537,10 @@ export type ScopeFields = {
  * A Proxmox guest, `<node>/<ct|vm>/<vmid>`, as in "pve1/ct/101".
  */
 guest: string | null, 
+/**
+ * A Proxmox node name, as in "pve1".
+ */
+node: string | null, 
 /**
  * The name of the host target whose exporter reports `units` and
  * `containers`.
@@ -1023,9 +1037,10 @@ alert_cooldown?: string | null,
  * ones are dropped first; a scope that then names nothing removes the
  * table, as `null` does. A scope the daemon would report or ignore is
  * a 400 whose message has `[target.scope]` in it: a `guest` that is
- * not `<node>/<ct|vm>/<vmid>`, `units` or `containers` with no
+ * not `<node>/<ct|vm>/<vmid>`, a `node` with `/` or empty, both `guest`
+ * and `node`, `units` or `containers` with no
  * `exporter`, an `exporter` with neither, or an `exporter` that is not
- * a running target. A key other than the four is a 422.
+ * a running target. A key other than the five is a 422.
  */
 scope?: ScopeFields | null, 
 /**

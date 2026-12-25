@@ -25,11 +25,13 @@ plugin checks it with `port` (does the port accept a TCP connection?) and
 with no extra privilege in the shipped container -- see "[Hosts and network
 checks](network.md)".
 A host target can also name the Prometheus exporter it runs
-(node_exporter or windows_exporter), and the `host` plugin reads its CPU,
-memory, disk space with a fill forecast, disk busy time and named services
-from it, and HTTP error rates from an app's own metrics URL, with no agent
-of BEACON's own -- see "[Host
-resources (exporters)](host.md)".
+(node_exporter or windows_exporter, auto-detected on `:9100` / `:9182`), and
+the `host` plugin reads its CPU, memory, disk space with a fill forecast, disk
+busy time and named services from it, and HTTP error rates from an app's own
+metrics URL, with no agent of BEACON's own. When `[evidence.proxmox]` is
+configured, any host or website target carrying a Proxmox `guest` or `node`
+scope also gets zero-agent CPU, memory and disk space telemetry straight from
+Proxmox -- see "[Host resources (exporters & Proxmox)](host.md)".
 A target can also be a heartbeat -- a nightly backup or a cron job that
 BEACON cannot reach, which calls a secret `/ping/<token>` URL each time it
 runs -- and the `heartbeat` plugin's `checkin` metric reports it Down when

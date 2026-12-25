@@ -89,6 +89,7 @@ warn_days = 20
         config_path: config_path.clone(),
         plugins: Arc::new(plugins),
         metrics_token: None,
+        display_token: None,
         retention: beacon_core::config::StoreSection::default().retention,
     };
 

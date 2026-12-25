@@ -57,6 +57,46 @@ pub(crate) struct GuestStatus {
     /// Seconds since the guest's current boot; 0 when stopped.
     #[serde(default)]
     pub uptime: Option<u64>,
+    /// CPU usage as a fraction of one core (0.0..1.0).
+    #[serde(default)]
+    pub cpu: Option<f64>,
+    /// Memory in use, in bytes.
+    #[serde(default)]
+    pub mem: Option<u64>,
+    /// Total memory, in bytes.
+    #[serde(default)]
+    pub maxmem: Option<u64>,
+    /// Disk in use, in bytes.
+    #[serde(default)]
+    pub disk: Option<u64>,
+    /// Total disk size, in bytes.
+    #[serde(default)]
+    pub maxdisk: Option<u64>,
+}
+
+/// Memory figures from `GET /nodes/{node}/status`.
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct NodeMem {
+    pub used: u64,
+    pub total: u64,
+}
+
+/// Root filesystem figures from `GET /nodes/{node}/status`.
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct NodeRootfs {
+    pub used: u64,
+    pub total: u64,
+}
+
+/// The parts of `GET /nodes/{node}/status` this source reads.
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct NodeStatus {
+    #[serde(default)]
+    pub cpu: Option<f64>,
+    #[serde(default)]
+    pub memory: Option<NodeMem>,
+    #[serde(default)]
+    pub rootfs: Option<NodeRootfs>,
 }
 
 #[derive(Deserialize)]
@@ -153,6 +193,17 @@ impl Api {
         };
         let vmid = vmid.to_string();
         let url = self.url(&["nodes", node, kind, &vmid, "status", "current"])?;
+        self.get(url, what, deadline).await
+    }
+
+    /// The node's current status.
+    pub async fn node_status(
+        &self,
+        node: &str,
+        what: &str,
+        deadline: Instant,
+    ) -> Result<NodeStatus, SourceError> {
+        let url = self.url(&["nodes", node, "status"])?;
         self.get(url, what, deadline).await
     }
 

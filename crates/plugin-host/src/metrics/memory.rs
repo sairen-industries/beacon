@@ -23,11 +23,13 @@ use async_trait::async_trait;
 use beacon_core::domain::{DownReason, Outcome, Target, TargetId};
 use beacon_core::notify::{AlertChange, AlertFacts};
 use beacon_core::plugin::{Measurement, Metric, PrepareError, Sample, Unit};
+use beacon_core::proxmox_telemetry::ProxmoxTelemetry;
 use serde::Deserialize;
 
 use crate::metrics::common::{
-    exporter_url, has_exporter, missing, no_scrape, not_prepared, pct, platform, reuse_window,
-    settings, Platform, NO_EXPORTER_URL, NO_PLATFORM,
+    exporter_url, has_exporter, missing, no_scrape, not_prepared, pct, platform, proxmox_target,
+    read_proxmox, reuse_window, settings, skipped, unmeasured, Platform, NO_EXPORTER_URL,
+    NO_PLATFORM,
 };
 use crate::parse::Families;
 use crate::scrape::Scraper;
@@ -207,11 +209,16 @@ fn judge(used: f64, avail: f64, config: &MemoryConfig) -> Outcome {
 /// Reads memory in use from the shared scrape.
 pub struct MemoryMetric {
     scraper: Arc<Scraper>,
+    proxmox: Option<Arc<dyn ProxmoxTelemetry>>,
 }
 
 impl MemoryMetric {
     pub fn new(scraper: Arc<Scraper>) -> Self {
-        Self { scraper }
+        Self::with_proxmox(scraper, None)
+    }
+
+    pub fn with_proxmox(scraper: Arc<Scraper>, proxmox: Option<Arc<dyn ProxmoxTelemetry>>) -> Self {
+        Self { scraper, proxmox }
     }
 }
 
@@ -243,9 +250,10 @@ impl Metric for MemoryMetric {
         SAMPLES
     }
 
-    /// A host target whose `[host.exporter]` sets a url: the opt-in.
+    /// An exporter-backed host target, or a Proxmox-scoped target when
+    /// Proxmox telemetry is wired.
     fn applies_to(&self, target: &Target) -> bool {
-        has_exporter(target)
+        has_exporter(target) || (self.proxmox.is_some() && proxmox_target(target).is_some())
     }
 
     /// Only `[host.memory]`: the exporter's own `prepare` checks its url.
@@ -258,6 +266,41 @@ impl Metric for MemoryMetric {
             Ok(config) => config,
             Err(e) => return not_prepared(&e),
         };
+        if !has_exporter(target) {
+            let Some(proxmox) = &self.proxmox else {
+                return not_prepared(NO_EXPORTER_URL);
+            };
+            let snapshot = match read_proxmox(proxmox, target).await {
+                Ok(snapshot) => snapshot,
+                Err(msg) => return unmeasured(msg),
+            };
+            if !snapshot.running {
+                return skipped("guest is stopped");
+            }
+            let (Some(used), Some(total)) = (snapshot.mem_used_bytes, snapshot.mem_total_bytes)
+            else {
+                return unmeasured(format!(
+                    "proxmox reported no memory figures for {}",
+                    snapshot.label
+                ));
+            };
+            if total == 0 {
+                return unmeasured(format!(
+                    "proxmox reported zero total memory for {}",
+                    snapshot.label
+                ));
+            }
+            let used_pct = ((used as f64 / total as f64) * 100.0).clamp(0.0, 100.0);
+            let avail = total.saturating_sub(used) as f64;
+            return Measurement {
+                outcome: judge(used_pct, avail, &config),
+                latency: None,
+                samples: vec![
+                    ("used_pct".to_string(), used_pct),
+                    ("available_bytes".to_string(), avail),
+                ],
+            };
+        }
         let Some(url) = exporter_url(target) else {
             return not_prepared(NO_EXPORTER_URL);
         };

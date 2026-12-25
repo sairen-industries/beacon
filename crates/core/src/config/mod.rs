@@ -315,6 +315,8 @@ impl TargetSection {
 pub struct ScopeSection {
     /// A Proxmox guest, `<node>/<ct|vm>/<vmid>`: "pve1/ct/101".
     pub guest: Option<String>,
+    /// A Proxmox hypervisor node name, such as "pve1".
+    pub node: Option<String>,
     /// The name of the host target whose exporter carries `units` and
     /// `containers`. Whether it names a host target is checked at wiring.
     pub exporter: Option<String>,
@@ -346,6 +348,7 @@ impl ScopeSection {
         };
         let scope = ScopeSection {
             guest: name(&self.guest),
+            node: name(&self.node),
             exporter: name(&self.exporter),
             units: names(&self.units),
             containers: names(&self.containers),
@@ -388,8 +391,14 @@ pub fn scope_save_problem(scope: &ScopeSection, running: &[Target]) -> Option<St
 /// exporter is looked up.
 fn scope_from_section(section: &ScopeSection) -> Result<Scope, String> {
     let mut items = Vec::new();
+    if section.guest.is_some() && section.node.is_some() {
+        return Err("[target.scope] sets both guest and node; set only one of them".into());
+    }
     if let Some(guest) = &section.guest {
         items.push(ScopeItem::parse_guest(guest).map_err(|e| format!("[target.scope] {e}"))?);
+    }
+    if let Some(node) = &section.node {
+        items.push(ScopeItem::parse_node(node).map_err(|e| format!("[target.scope] {e}"))?);
     }
     let lists_some = !section.units.is_empty() || !section.containers.is_empty();
     let exporter = section
@@ -1289,6 +1298,23 @@ mod tests {
             );
             assert!(targets[0].scope.is_empty(), "{scope}: kept without a scope");
         }
+    }
+
+    #[test]
+    fn a_node_scope_loads_and_rejects_both_guest_and_node() {
+        let (targets, errors) = scoped(r#"node = "pve1""#).into_targets();
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(
+            targets[0].scope.items,
+            vec![ScopeItem::Node {
+                node: "pve1".into()
+            }]
+        );
+
+        let (targets, errors) = scoped("guest = \"pve1/ct/101\"\nnode = \"pve1\"").into_targets();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].to_string().contains("sets both guest and node"));
+        assert!(targets[0].scope.is_empty(), "kept without a scope");
     }
 
     #[test]

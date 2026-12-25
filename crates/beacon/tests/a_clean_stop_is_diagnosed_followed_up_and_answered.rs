@@ -232,6 +232,7 @@ async fn a_shutdown_gives_one_alert_then_one_planned_question_and_the_answer_sho
         config_path,
         plugins: Arc::new(plugins),
         metrics_token: None,
+        display_token: None,
         retention: StoreSection::default().retention,
     });
 

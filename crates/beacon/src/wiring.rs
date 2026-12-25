@@ -33,6 +33,7 @@ use beacon_core::notify::NotifierSet;
 use beacon_core::plugin::{
     applicable, build_registry, missing_inputs, validate_inputs, Metric, Plugin,
 };
+use beacon_core::proxmox_telemetry::ProxmoxTelemetry;
 use beacon_core::store::Store;
 use beacon_core::supervisor::{AnalystFactory, MetricFactory, Supervisor};
 use beacon_plugin_heartbeat::HeartbeatPlugin;
@@ -55,11 +56,12 @@ use tokio_util::sync::CancellationToken;
 /// URL. A host target with neither runs network's checks alone.
 pub const CONFIGURED_PLUGIN_IDS: &[&str] = &["web-vitals", "network", "heartbeat", "host"];
 
-/// What a plugin may be handed at construction. Today only the check-in
-/// seam, which the heartbeat plugin reads.
+/// What a plugin may be handed at construction.
 #[derive(Clone)]
 pub struct PluginDeps {
     pub checkins: Arc<dyn CheckIns>,
+    /// Shared Proxmox telemetry for host metrics on Proxmox-scoped targets.
+    pub proxmox: Option<Arc<dyn ProxmoxTelemetry>>,
 }
 
 impl PluginDeps {
@@ -68,6 +70,7 @@ impl PluginDeps {
     pub fn detached() -> Self {
         Self {
             checkins: Arc::new(DetachedCheckIns),
+            proxmox: None,
         }
     }
 }
@@ -79,7 +82,7 @@ pub fn plugin_for(id: &str, deps: &PluginDeps) -> Option<Arc<dyn Plugin>> {
         "web-vitals" => Some(Arc::new(WebVitalsPlugin::new())),
         "network" => Some(Arc::new(NetworkPlugin::new())),
         "heartbeat" => Some(Arc::new(HeartbeatPlugin::new(Arc::clone(&deps.checkins)))),
-        "host" => Some(Arc::new(HostPlugin::new())),
+        "host" => Some(Arc::new(HostPlugin::with_proxmox(deps.proxmox.clone()))),
         _ => None,
     }
 }
@@ -110,7 +113,7 @@ pub fn load_plugins_with_host(ids: &[&str], deps: &PluginDeps) -> anyhow::Result
     let mut host: Option<Arc<HostPlugin>> = None;
     for id in ids {
         let built = if *id == "host" {
-            let concrete = Arc::new(HostPlugin::new());
+            let concrete = Arc::new(HostPlugin::with_proxmox(deps.proxmox.clone()));
             host = Some(Arc::clone(&concrete));
             Some(concrete as Arc<dyn Plugin>)
         } else {
@@ -154,31 +157,64 @@ pub fn evidence_sources(
     plugins: &[Arc<dyn Plugin>],
     host: Option<&HostPlugin>,
 ) -> (EvidenceSources, Vec<String>) {
-    let mut sources = EvidenceSources::default();
-    let mut warnings = Vec::new();
+    let (proxmox, mut warnings) = build_proxmox_source(config, proxmox_token);
+    let (sources, more) = evidence_sources_with_proxmox(config, proxmox, plugins, host);
+    warnings.extend(more);
+    (sources, warnings)
+}
 
+/// Build the one shared Proxmox source from `[evidence.proxmox]` and the token.
+/// Returns warnings when it is off; never repeats the token.
+pub fn build_proxmox_source(
+    config: &BTreeMap<String, toml::Value>,
+    proxmox_token: Option<&str>,
+) -> (Option<Arc<ProxmoxSource>>, Vec<String>) {
     let token = proxmox_token.filter(|t| !t.trim().is_empty());
     match (config.get(PROXMOX), token) {
-        (None, None) => {}
-        (Some(_), None) => warnings.push(format!(
-            "[evidence.{PROXMOX}] is set but BEACON_PROXMOX_TOKEN is not: \
-             the Proxmox evidence source is off"
-        )),
-        (None, Some(_)) => warnings.push(format!(
-            "BEACON_PROXMOX_TOKEN is set but [evidence.{PROXMOX}] is not, so \
-             BEACON does not know where Proxmox is: the Proxmox evidence source is off"
-        )),
+        (None, None) => (None, Vec::new()),
+        (Some(_), None) => (
+            None,
+            vec![format!(
+                "[evidence.{PROXMOX}] is set but BEACON_PROXMOX_TOKEN is not: \
+                 the Proxmox evidence source is off"
+            )],
+        ),
+        (None, Some(_)) => (
+            None,
+            vec![format!(
+                "BEACON_PROXMOX_TOKEN is set but [evidence.{PROXMOX}] is not, so \
+                 BEACON does not know where Proxmox is: the Proxmox evidence source is off"
+            )],
+        ),
         (Some(table), Some(token)) => match proxmox_source(table, token) {
             Ok((source, url)) => {
                 tracing::info!(url = %url, "proxmox evidence source enabled");
-                let source = Arc::new(source);
-                sources.changes.push(source.clone());
-                sources.facts.push(source);
+                (Some(Arc::new(source)), Vec::new())
             }
-            Err(why) => warnings.push(format!(
-                "[evidence.{PROXMOX}]: {why}: the Proxmox evidence source is off"
-            )),
+            Err(why) => (
+                None,
+                vec![format!(
+                    "[evidence.{PROXMOX}]: {why}: the Proxmox evidence source is off"
+                )],
+            ),
         },
+    }
+}
+
+/// [`evidence_sources`] with an already-built shared Proxmox source, so the
+/// cause verifier and host plugin use one client and one telemetry cache.
+pub fn evidence_sources_with_proxmox(
+    config: &BTreeMap<String, toml::Value>,
+    proxmox: Option<Arc<ProxmoxSource>>,
+    plugins: &[Arc<dyn Plugin>],
+    host: Option<&HostPlugin>,
+) -> (EvidenceSources, Vec<String>) {
+    let mut sources = EvidenceSources::default();
+    let mut warnings = Vec::new();
+
+    if let Some(source) = proxmox {
+        sources.changes.push(source.clone());
+        sources.facts.push(source);
     }
 
     for name in config.keys().filter(|name| name.as_str() != PROXMOX) {

@@ -43,12 +43,10 @@ Times in follow-ups are `HH:MM` UTC, like every other alert time.
 
 Beside the category, an incident lists the **other targets that went down
 within 90 seconds of it** ("Also down: worker-01, cache").
-That links incidents and says nothing about which caused which. A target's
-own other checks (a host's `ping` and `port`) never count as "also down"
-beside it. This is the spec's `shared`, and it is kept beside the
-category, whatever the category is: an incident that is `unknown` on its
-own but went down with other targets still gets a follow-up, saying
-"the cause is unknown. Also down: ...".
+That links incidents and says nothing about which caused which. A target's own other checks (a host's `ping` and `port`) never count as "also
+down" beside it. Correlated outages are kept beside the category, whatever the
+category is: an incident that is `unknown` on its own but went down with other
+targets still gets a follow-up, saying "the cause is unknown. Also down: ...".
 
 The link goes both ways. When two targets go down together, the one
 diagnosed first cannot see the other yet; when the second is diagnosed,
@@ -96,13 +94,14 @@ always `unknown`.
 | Key | Value | Read through |
 |---|---|---|
 | `guest` | A Proxmox guest as `"<node>/<ct\|vm>/<vmid>"`, such as `"pve1/ct/101"`. | `[evidence.proxmox]` |
+| `node` | A Proxmox hypervisor node name, such as `"pve1"` (host CPU/RAM/disk telemetry only; outage cause verification uses `guest`). Set either `guest` or `node`, never both. | `[evidence.proxmox]` |
 | `exporter` | The **name** of the host target whose exporter reports `units` and `containers`. That target needs `[target.settings.host.exporter] url`. | the host plugin's own scrape |
 | `units` | systemd units on that host, as the `service` check names them (`"media.service"`). | node_exporter started with `--collector.systemd` |
 | `containers` | Docker containers on that host, by name. | the Docker facts script (below) |
 
-The target's edit form sets the same four keys: open **Advanced** and
+The target's edit form sets the same five keys: open **Advanced** and
 fill in **What stands behind it** (the two lists are typed separated by
-commas). Emptying all four fields removes the table. The form is shown
+commas). Emptying all five fields removes the table. The form is shown
 for a website and a host target.
 
 A saved scope applies from the next outage, with no restart. The check
@@ -110,7 +109,8 @@ keeps running, so its progress toward its thresholds is kept: a scope edit
 does not restart it. An outage already diagnosed keeps the
 verdict it was given.
 
-Unknown keys are refused. `units` or `containers` without `exporter` is a
+Unknown keys are refused. Setting both `guest` and `node` is a config error
+that names the target. `units` or `containers` without `exporter` is a
 config error that names the target. The target is still monitored, with
 no scope, and a GUI save of that target is refused until it is fixed. An
 `exporter` that names no target, or a target with no exporter URL, is
@@ -124,7 +124,7 @@ from a file, such a table reads as if the exporter were not there) and an
 field. These apply to whatever scope the save would leave, so a target
 whose hand-written scope has any of these mistakes cannot be saved until
 the scope is corrected, which the form can now do: fix the field, or
-empty all four. A heartbeat target is the exception: it is never
+empty all five. A heartbeat target is the exception: it is never
 diagnosed and its form has no such group, so these two checks are not
 applied to it and a scope it carries is kept as written. Renaming a target updates `exporter` in every scope that
 names it. Deleting a target leaves the scopes that name it as written,
@@ -133,6 +133,14 @@ of such a target is refused until its exporter is changed. A save does
 not check that the Proxmox source is configured or that the exporter
 target has an exporter URL: such a scope is saved, and each item BEACON
 cannot read adds its own line to the incident's evidence.
+
+A `guest` or `node` scope also supplies live `cpu`, `memory` and `disk_space`
+telemetry for that target when no `[target.settings.host.exporter] url` is
+set (see "[Host resources](host.md#zero-agent-proxmox-hosts--guests)").
+`node_exporter` always takes precedence when configured. Note that `node`
+supplies host telemetry only and does not verify outage causes (an outage on a
+`node`-only target stays `unknown` unless `units`/`containers` are also
+configured via an exporter).
 
 ### Example: a container shut down from Proxmox (the app)
 
@@ -239,7 +247,9 @@ Put the token in BEACON's environment as `BEACON_PROXMOX_TOKEN`, like
 `BEACON_API_TOKEN`: `-e BEACON_PROXMOX_TOKEN=...` for `docker run`, or an
 `environment:` or `env_file:` entry in `docker-compose.yml`. **Never put
 it in `beacon.toml`.** BEACON never logs it, prints it, stores it or sends
-it.
+it. After adding `[evidence.proxmox]` and `BEACON_PROXMOX_TOKEN`, restart the
+container (`docker compose up -d`) so BEACON picks up the new environment
+variable and CA file.
 
 Both halves are needed. With only `[evidence.proxmox]`, only the token, a
 token not shaped `user@realm!tokenid=secret`, or a `ca_file` that cannot
@@ -275,7 +285,9 @@ To install it on a Docker host:
    enables `--collector.textfile.directory=/var/lib/prometheus/node-exporter`
    by default — you can point `TEXTFILE_DIR` there instead of creating a new
    directory.
-2. Install the script and its units:
+2. Download `beacon-docker-facts.py`, `beacon-docker-facts.service`, and
+   `beacon-docker-facts.timer` from [`contrib/docker-facts/`](../contrib/docker-facts/)
+   in this repository, then install them:
 
    ```sh
    sudo install -m 0755 beacon-docker-facts.py /usr/local/bin/
@@ -323,8 +335,9 @@ follow_ups = true
 follow_ups = true
 ```
 
-Webhook follow-ups can also be toggled through `PUT /api/settings`
-(`"webhook_follow_ups": true`) without hand-editing `beacon.toml` or leaving
+Webhook follow-ups can also be toggled from **Settings → Cause Verifier
+follow-ups** in the web dashboard, or through `PUT /api/settings`
+(`"webhook_follow_ups": true`), without hand-editing `beacon.toml` or leaving
 the named `beacon-config` volume. Omitting `webhook_follow_ups` on a settings
 save keeps the configured value as written; email's `follow_ups` is set in
 `beacon.toml` and preserved across settings saves.

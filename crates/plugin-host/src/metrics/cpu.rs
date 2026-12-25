@@ -22,11 +22,13 @@ use async_trait::async_trait;
 use beacon_core::domain::{DownReason, Outcome, Target, TargetId};
 use beacon_core::notify::{AlertChange, AlertFacts};
 use beacon_core::plugin::{Measurement, Metric, PrepareError, Sample, Unit};
+use beacon_core::proxmox_telemetry::ProxmoxTelemetry;
 use serde::Deserialize;
 
 use crate::metrics::common::{
     counter_reset, exporter_url, has_exporter, missing, no_scrape, not_prepared, pct, platform,
-    reuse_window, settings, waiting, Platform, NO_EXPORTER_URL, NO_PLATFORM,
+    proxmox_target, read_proxmox, reuse_window, settings, skipped, unmeasured, waiting, Platform,
+    NO_EXPORTER_URL, NO_PLATFORM,
 };
 use crate::metrics::readings::Readings;
 use crate::parse::Families;
@@ -161,13 +163,19 @@ fn judge(busy: f64, config: &CpuConfig) -> Outcome {
 pub struct CpuMetric {
     scraper: Arc<Scraper>,
     readings: Readings<CpuTimes>,
+    proxmox: Option<Arc<dyn ProxmoxTelemetry>>,
 }
 
 impl CpuMetric {
     pub fn new(scraper: Arc<Scraper>) -> Self {
+        Self::with_proxmox(scraper, None)
+    }
+
+    pub fn with_proxmox(scraper: Arc<Scraper>, proxmox: Option<Arc<dyn ProxmoxTelemetry>>) -> Self {
         Self {
             scraper,
             readings: Readings::new(),
+            proxmox,
         }
     }
 }
@@ -197,9 +205,10 @@ impl Metric for CpuMetric {
         SAMPLES
     }
 
-    /// A host target whose `[host.exporter]` sets a url: the opt-in.
+    /// An exporter-backed host target, or a Proxmox-scoped target when
+    /// Proxmox telemetry is wired.
     fn applies_to(&self, target: &Target) -> bool {
-        has_exporter(target)
+        has_exporter(target) || (self.proxmox.is_some() && proxmox_target(target).is_some())
     }
 
     /// Only `[host.cpu]`: the exporter's own `prepare` checks its url.
@@ -212,6 +221,30 @@ impl Metric for CpuMetric {
             Ok(config) => config,
             Err(e) => return not_prepared(&e),
         };
+        if !has_exporter(target) {
+            let Some(proxmox) = &self.proxmox else {
+                return not_prepared(NO_EXPORTER_URL);
+            };
+            let snapshot = match read_proxmox(proxmox, target).await {
+                Ok(snapshot) => snapshot,
+                Err(msg) => return unmeasured(msg),
+            };
+            if !snapshot.running {
+                return skipped("guest is stopped");
+            }
+            let Some(cpu) = snapshot.cpu_pct.filter(|v| v.is_finite()) else {
+                return unmeasured(format!(
+                    "proxmox reported no CPU usage for {}",
+                    snapshot.label
+                ));
+            };
+            let cpu = cpu.clamp(0.0, 100.0);
+            return Measurement {
+                outcome: judge(cpu, &config),
+                latency: None,
+                samples: vec![("cpu_pct".to_string(), cpu)],
+            };
+        }
         let Some(url) = exporter_url(target) else {
             return not_prepared(NO_EXPORTER_URL);
         };
