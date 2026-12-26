@@ -80,8 +80,8 @@
         "metric_id": "perf"
       },
       {
-        "default": "hsts, csp, nosniff, referrer_policy, frame_options, secure_cookies",
-        "help": "Comma-separated checks that count towards the score; a failing one is Degraded. Default all six: hsts (Strict-Transport-Security), csp (Content-Security-Policy), nosniff (X-Content-Type-Options), referrer_policy (Referrer-Policy), frame_options (X-Frame-Options), secure_cookies (Secure cookies).",
+        "default": null,
+        "help": "Comma-separated checks that count towards the score; a failing one is Degraded. Defaults to all six on HTTPS (hsts (Strict-Transport-Security), csp (Content-Security-Policy), nosniff (X-Content-Type-Options), referrer_policy (Referrer-Policy), frame_options (X-Frame-Options), secure_cookies (Secure cookies)), and none (advisory-only) on plain HTTP unless set.",
         "key": "required",
         "kind": "text",
         "label": "Required checks",
