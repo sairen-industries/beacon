@@ -19,21 +19,27 @@ services:
       BEACON_API_TOKEN: ${BEACON_API_TOKEN:?Set BEACON_API_TOKEN before starting}
       # Optional: a second token that unlocks /metrics and nothing else, so a
       # Prometheus scraper never holds the API token. Without it, /metrics
-      # takes the API token. See docs/monitoring-beacon.md.
-      # BEACON_METRICS_TOKEN: change-me-too
+      # takes the API token. Set it in .env; empty counts as unset.
+      # See docs/monitoring-beacon.md.
+      BEACON_METRICS_TOKEN: ${BEACON_METRICS_TOKEN:-}
       # Optional: a read-only token for always-on wall/kiosk screens (#/display).
       # Unlocks only GET on status, incidents, timeline, uptime, silences, and
       # target series/uptime — never settings, target configs, /metrics, or
-      # any write endpoint. See docs/web-interface.md.
-      # BEACON_DISPLAY_TOKEN: change-me-display
+      # any write endpoint. Set it in .env; empty counts as unset.
+      # See docs/web-interface.md.
+      BEACON_DISPLAY_TOKEN: ${BEACON_DISPLAY_TOKEN:-}
       # Optional: read-only Proxmox PVEAuditor API token
       # (`user@realm!tokenid=secret`) for deterministic Proxmox cause
       # verification and zero-agent node/guest CPU, RAM and disk telemetry.
-      # Used together with `[evidence.proxmox]` in beacon.toml. See
-      # docs/cause-verifier.md and docs/host.md.
-      # BEACON_PROXMOX_TOKEN: beacon@pve!diag=change-me-proxmox
+      # Used together with `[evidence.proxmox]` in beacon.toml. Set it in .env;
+      # empty counts as unset. See docs/cause-verifier.md and docs/host.md.
+      BEACON_PROXMOX_TOKEN: ${BEACON_PROXMOX_TOKEN:-}
     ports:
       - "8080:8080"
+    # Needed on unprivileged Proxmox LXCs and rootless Docker so ICMP ping
+    # works as non-root uid/gid 65532. See docs/network.md.
+    # sysctls:
+    #   net.ipv4.ping_group_range: "65532 65532"
     # Docker's default json-file log driver never rotates, and BEACON logs
     # one line per probe: about 12 MB a day for ten web targets, forever.
     # This caps the log at five 20 MB files, about a week at that size.

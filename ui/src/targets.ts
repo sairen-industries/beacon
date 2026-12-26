@@ -40,6 +40,7 @@ import {
   type UiManifest,
   type Unit,
   type UptimeEntry,
+  type UrlProbeResponse,
 } from "./api";
 import { appPoller, appPollerIfAny } from "./app";
 import { withAuth } from "./auth";
@@ -1766,7 +1767,7 @@ export function renderTargetForm(root: HTMLElement, existingName?: string): void
   const plainHttpHint = document.createElement("p");
   plainHttpHint.className = "note plain-http-hint";
   plainHttpHint.textContent =
-    "Plain-HTTP services typically lack CSP, X-Frame-Options, and Referrer-Policy headers. Clear or adjust the required headers settings if you don't want ongoing degraded warnings.";
+    "Plain-HTTP target: TLS checks are skipped and security headers are advisory-only unless you explicitly require headers below.";
   plainHttpHint.hidden = true;
   urlField.wrapper.appendChild(plainHttpHint);
   urlField.wrapper.appendChild(urlErrorEl);
@@ -1835,6 +1836,158 @@ export function renderTargetForm(root: HTMLElement, existingName?: string): void
   let kind: TargetKind = "url";
   let probeSeq = 0;
   const probedHosts = new Set<string>();
+  let urlProbeSeq = 0;
+  const probedUrls = new Set<string>();
+
+  /// Attach the URL redirect discovery action row, inline approval callout,
+  /// and confirmation note under the Website URL field.
+  function attachUrlRedirectCheck(): { clear: () => void } {
+    const fieldRow = urlField.wrapper.querySelector<HTMLElement>(".field-row");
+    if (fieldRow === null) return { clear: () => {} };
+
+    const actionRow = document.createElement("div");
+    actionRow.className = "url-action-row";
+    const checkButton = button("Check URL", "secondary");
+    actionRow.appendChild(checkButton);
+
+    const notice = document.createElement("div");
+    notice.className = "url-redirect-notice";
+    notice.setAttribute("aria-live", "polite");
+    notice.hidden = true;
+
+    const noticeMessage = document.createElement("p");
+    noticeMessage.className = "url-redirect-message";
+    const noticeActions = document.createElement("div");
+    noticeActions.className = "url-redirect-actions";
+    notice.append(noticeMessage, noticeActions);
+
+    const statusNote = document.createElement("p");
+    statusNote.className = "url-probe-status";
+    statusNote.setAttribute("aria-live", "polite");
+    statusNote.hidden = true;
+
+    fieldRow.insertAdjacentElement("afterend", actionRow);
+    actionRow.insertAdjacentElement("afterend", notice);
+    notice.insertAdjacentElement("afterend", statusNote);
+
+    function setStatus(text: string): void {
+      statusNote.textContent = text;
+      statusNote.hidden = text === "";
+    }
+
+    function hideNotice(): void {
+      notice.hidden = true;
+      noticeMessage.textContent = "";
+      noticeActions.replaceChildren();
+    }
+
+    function clear(): void {
+      urlProbeSeq += 1;
+      checkButton.disabled = false;
+      hideNotice();
+      setStatus("");
+    }
+
+    function showRedirect(response: UrlProbeResponse): void {
+      if (response.location === null) return;
+      const location = response.location;
+      const statusText = response.status !== null ? `HTTP ${response.status}` : "HTTP 3xx";
+      noticeMessage.textContent =
+        `This URL redirects (${statusText}) to ${location}. ` +
+        "By default BEACON treats redirects as Down unless you update the URL or follow redirects.";
+
+      const useBtn = button(`Use ${location}`, "primary");
+      useBtn.addEventListener("click", () => {
+        urlField.input.value = location;
+        urlField.input.dispatchEvent(new Event("input", { bubbles: true }));
+        syncPlainHttpHint();
+        hideNotice();
+        setStatus(`Updated URL to ${location}`);
+      });
+
+      const followBtn = button("Follow redirects instead", "secondary");
+      followBtn.addEventListener("click", () => {
+        for (const part of settingsForms) {
+          if (part.manifest.plugin_id !== "web-vitals") continue;
+          for (const metricId of ["uptime", "perf"]) {
+            const input = part.handle.element.querySelector<HTMLInputElement>(
+              `input[name="${metricId}.follow_redirects"]`,
+            );
+            if (input !== null) {
+              input.value = "5";
+              input.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+          }
+        }
+        hideNotice();
+        setStatus("Set follow_redirects to 5 — keeping original URL");
+      });
+
+      const keepBtn = button("Keep as-is", "secondary");
+      keepBtn.addEventListener("click", () => {
+        hideNotice();
+        setStatus("");
+      });
+
+      noticeActions.replaceChildren(useBtn, followBtn, keepBtn);
+      setStatus("");
+      notice.hidden = false;
+    }
+
+    async function runUrlProbe(explicit: boolean): Promise<void> {
+      if (kind !== "url") return;
+      const url = urlField.input.value.trim();
+      if (!/^https?:\/\//i.test(url)) {
+        if (explicit) {
+          hideNotice();
+          setStatus("Enter an http:// or https:// URL to check.");
+        }
+        return;
+      }
+      probedUrls.add(url);
+      const seq = ++urlProbeSeq;
+      checkButton.disabled = true;
+      try {
+        const response = await api.probeUrl(url);
+        if (seq !== urlProbeSeq || kind !== "url") return;
+        if (response.redirected && response.location !== null) {
+          showRedirect(response);
+        } else {
+          hideNotice();
+          if (explicit) {
+            setStatus(
+              response.status !== null
+                ? `No redirect detected (HTTP ${response.status}).`
+                : "Could not reach URL.",
+            );
+          } else {
+            setStatus("");
+          }
+        }
+      } catch {
+        if (seq !== urlProbeSeq || kind !== "url") return;
+        hideNotice();
+        if (explicit) setStatus("Could not check URL.");
+      } finally {
+        if (seq === urlProbeSeq) checkButton.disabled = false;
+      }
+    }
+
+    checkButton.addEventListener("click", () => {
+      void runUrlProbe(true);
+    });
+    urlField.input.addEventListener("input", clear);
+    urlField.input.addEventListener("blur", () => {
+      if (kind !== "url") return;
+      const url = urlField.input.value.trim();
+      if (!/^https?:\/\//i.test(url) || probedUrls.has(url)) return;
+      void runUrlProbe(false);
+    });
+
+    return { clear };
+  }
+
+  const urlRedirectCheck = attachUrlRedirectCheck();
 
   /// Attach the exporter auto-detect action row, status note and install hint
   /// under the host plugin's Exporter URL field.
@@ -1998,6 +2151,7 @@ export function renderTargetForm(root: HTMLElement, existingName?: string): void
     portField.wrapper.hidden = kind !== "host";
     urlField.input.required = urlRequired(existingName, kind, loaded?.kind);
     hostField.input.required = kind === "host";
+    if (kind !== "url") urlRedirectCheck.clear();
     syncPlainHttpHint();
     heartbeatNote.hidden = kind !== "heartbeat";
     // An edit of a heartbeat target keeps its token, so its URL too.

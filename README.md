@@ -102,7 +102,7 @@ To hand-edit `beacon.toml` from the start instead, download `beacon.example.toml
 ```bash
 mkdir -p ./config
 curl -fsSL https://raw.githubusercontent.com/sairen-industries/beacon/main/beacon.example.toml -o ./config/beacon.toml
-sudo chown -R 65532:65532 ./config
+sudo chown -R 65532:65532 ./config   # omit sudo if already root
 ```
 
 ### Migrating from the `beacon-config` volume to `./config`
@@ -112,7 +112,7 @@ If you started with the named `beacon-config` volume and later need to edit `bea
 ```bash
 mkdir -p ./config
 docker compose cp beacon:/etc/beacon/beacon.toml ./config/beacon.toml
-sudo chown -R 65532:65532 ./config
+sudo chown -R 65532:65532 ./config   # omit sudo if already root
 # In docker-compose.yml, replace `beacon-config:/etc/beacon` with `./config:/etc/beacon`
 docker compose up -d
 ```
@@ -128,7 +128,7 @@ permission error.
 BEACON runs as a non-root user (uid 65532) inside the container, and both
 `./config` and its database volume need to be writable by that user:
 
-- **`./config`** (bind-mounted): `sudo chown -R 65532:65532 ./config`, as above. Skipping this makes every GUI write fail with a permission error (the read endpoints still work, since reading `beacon.toml` only needs it to be world-readable).
+- **`./config`** (bind-mounted): `sudo chown -R 65532:65532 ./config` (omit `sudo` if already root), as above. Skipping this makes every GUI write fail with a permission error (the read endpoints still work, since reading `beacon.toml` only needs it to be world-readable).
 - **`/var/lib/beacon`** (the database): a named volume works with no extra setup because the image pre-creates it owned by uid 65532. If you bind-mount a host directory instead, make it writable by uid 65532 first, for example:
   `mkdir -p ./beacon-data && sudo chown 65532:65532 ./beacon-data`
 

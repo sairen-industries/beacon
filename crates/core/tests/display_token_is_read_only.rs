@@ -83,6 +83,7 @@ async fn display_token_is_denied_on_sensitive_reads_metrics_and_writes() {
         ("GET", "/metrics".to_owned()),
         ("POST", "/api/targets".to_owned()),
         ("POST", "/api/targets/probe-exporter".to_owned()),
+        ("POST", "/api/targets/probe-url".to_owned()),
         ("PUT", format!("/api/targets/{id}")),
         ("DELETE", format!("/api/targets/{id}")),
         ("POST", "/api/incidents/answer".to_owned()),

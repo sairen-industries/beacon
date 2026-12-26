@@ -236,6 +236,7 @@ pub fn router_with_backoff(state: AppState, backoff: Arc<backoff::Backoff>) -> R
         .route("/api/settings", get(settings::get).put(settings::put))
         .route("/api/targets", get(status::targets).post(targets::create))
         .route("/api/targets/probe-exporter", post(targets::probe_exporter))
+        .route("/api/targets/probe-url", post(targets::probe_url))
         .route(
             "/api/targets/{id}",
             axum::routing::put(targets::update).delete(targets::delete),

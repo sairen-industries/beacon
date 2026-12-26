@@ -1346,3 +1346,24 @@ export type UptimeWindows = {
  * The last 30 days.
  */
 "30d": UptimeWindow, };
+
+/**
+ * What `POST /api/targets/probe-url` found on the first hop.
+ */
+export type UrlProbeResponse = { 
+/**
+ * HTTP status code returned by the first hop, if reachable.
+ */
+status: number | null, 
+/**
+ * True when the first hop returned a 3xx redirect with a valid http(s) Location.
+ */
+redirected: boolean, 
+/**
+ * Resolved redirect target URL (credentials redacted), when `redirected` is true.
+ */
+location: string | null, 
+/**
+ * True when redirecting from `http://` to `https://`.
+ */
+scheme_upgrade: boolean, };

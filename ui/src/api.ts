@@ -79,6 +79,7 @@ export type {
   UptimeSpan,
   UptimeWindow,
   UptimeWindows,
+  UrlProbeResponse,
 } from "./generated/api";
 
 import type {
@@ -103,6 +104,7 @@ import type {
   TimelineResponse,
   UiManifest,
   UptimeEntry,
+  UrlProbeResponse,
 } from "./generated/api";
 
 /// Per-metric settings as the form submits them: plugin id -> metric id ->
@@ -444,6 +446,14 @@ export const api = {
     req<ExporterProbeResponse>("/api/targets/probe-exporter", {
       method: "POST",
       body: JSON.stringify({ host }),
+    }),
+  /// Probe a Website URL's first HTTP hop (without following redirects) to
+  /// detect 3xx redirects before saving. Invalid URLs are an ApiError (400);
+  /// unreachable hosts return `status: null, redirected: false`.
+  probeUrl: (url: string) =>
+    req<UrlProbeResponse>("/api/targets/probe-url", {
+      method: "POST",
+      body: JSON.stringify({ url }),
     }),
   plugins: () => req<UiManifest[]>("/api/plugins"),
   /// Send one test alert through every saved notifier: one result per

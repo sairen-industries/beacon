@@ -222,8 +222,9 @@ pub struct HeadersConfig {
     #[serde(with = "humantime_serde")]
     pub interval: Duration,
     /// Comma-separated check names that count towards the score and the
-    /// Degraded verdict. Default: all six.
-    pub required: String,
+    /// Degraded verdict. Default: all six on HTTPS, none (advisory-only) on
+    /// plain HTTP.
+    pub required: Option<String>,
     /// A score (0–100) below which the target is Down. Unset by default:
     /// a missing header is Degraded until the operator sets a floor.
     pub down_below: Option<f64>,
@@ -233,30 +234,50 @@ impl Default for HeadersConfig {
     fn default() -> Self {
         Self {
             interval: Duration::from_secs(3600),
-            required: Check::ALL.map(Check::name).join(","),
+            required: None,
             down_below: None,
         }
     }
 }
 
 impl HeadersConfig {
-    /// `required` as checks. An empty entry (a trailing comma) is skipped;
-    /// an unknown name is an error naming the valid ones.
-    pub fn required_checks(&self) -> Result<Vec<Check>, String> {
-        self.required
-            .split(',')
-            .map(str::trim)
-            .filter(|name| !name.is_empty())
-            .map(|name| {
-                Check::parse(name).ok_or_else(|| {
-                    format!(
-                        "unknown header check \"{name}\"; valid: {}",
-                        Check::ALL.map(Check::name).join(", ")
-                    )
-                })
-            })
-            .collect()
+    /// Validate `required` whenever it is explicitly set.
+    pub fn validate_required(&self) -> Result<(), String> {
+        if let Some(raw) = &self.required {
+            parse_required(raw)?;
+        }
+        Ok(())
     }
+
+    /// `required` as checks for a response served over `https`.
+    ///
+    /// `Some(raw)` is enforced on both schemes (an empty string means none).
+    /// `None` requires all six on HTTPS and none on plain HTTP, where the
+    /// checks are advisory-only.
+    pub fn required_checks(&self, https: bool) -> Result<Vec<Check>, String> {
+        match &self.required {
+            Some(raw) => parse_required(raw),
+            None if https => Ok(Check::ALL.to_vec()),
+            None => Ok(Vec::new()),
+        }
+    }
+}
+
+/// Parse comma-separated check names. An empty entry (a trailing comma) is
+/// skipped; an unknown name is an error naming the valid ones.
+fn parse_required(raw: &str) -> Result<Vec<Check>, String> {
+    raw.split(',')
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(|name| {
+            Check::parse(name).ok_or_else(|| {
+                format!(
+                    "unknown header check \"{name}\"; valid: {}",
+                    Check::ALL.map(Check::name).join(", ")
+                )
+            })
+        })
+        .collect()
 }
 
 /// This target's `headers` settings, falling back to defaults.
@@ -366,8 +387,7 @@ impl Metric for HeadersMetric {
     fn prepare(&self, target: &Target) -> Result<(), PrepareError> {
         super::url_or_reject(target)?;
         headers_settings(target)
-            .required_checks()
-            .map(|_| ())
+            .validate_required()
             .map_err(PrepareError)
     }
 
@@ -380,18 +400,15 @@ impl Metric for HeadersMetric {
     /// while `perf` runs `headers` asks the site for nothing.
     async fn probe(&self, target: &Target) -> Measurement {
         let config = headers_settings(target);
-        let required = match config.required_checks() {
-            Ok(r) => r,
-            Err(e) => {
-                return Measurement {
-                    outcome: Outcome::Unmeasured {
-                        reason: format!("{e}; prepare() should have rejected this target"),
-                    },
-                    latency: None,
-                    samples: Vec::new(),
-                }
-            }
-        };
+        if let Err(e) = config.validate_required() {
+            return Measurement {
+                outcome: Outcome::Unmeasured {
+                    reason: format!("{e}; prepare() should have rejected this target"),
+                },
+                latency: None,
+                samples: Vec::new(),
+            };
+        }
         let fetched = self
             .fetcher
             .fetch_recent(
@@ -404,6 +421,18 @@ impl Metric for HeadersMetric {
             .await;
         match fetched {
             Ok(report) => {
+                let required = match config.required_checks(report.url.scheme() == "https") {
+                    Ok(r) => r,
+                    Err(e) => {
+                        return Measurement {
+                            outcome: Outcome::Unmeasured {
+                                reason: format!("{e}; prepare() should have rejected this target"),
+                            },
+                            latency: None,
+                            samples: Vec::new(),
+                        }
+                    }
+                };
                 let evaluation = evaluate_report(&report, &required);
                 let mut samples: Vec<(String, f64)> = evaluation
                     .results
@@ -612,10 +641,10 @@ mod tests {
     #[test]
     fn an_unknown_required_check_is_rejected_naming_the_valid_ones() {
         let config = HeadersConfig {
-            required: "hsts,bogus".to_string(),
+            required: Some("hsts,bogus".to_string()),
             ..HeadersConfig::default()
         };
-        let err = config.required_checks().unwrap_err();
+        let err = config.validate_required().unwrap_err();
         assert!(err.contains("\"bogus\""), "{err}");
         for name in Check::ALL.map(Check::name) {
             assert!(err.contains(name), "{name} missing from: {err}");
@@ -666,6 +695,44 @@ mod tests {
             e.results
         );
         assert!(e.results.contains(&(Check::SecureCookies, true)));
+    }
+
+    #[test]
+    fn required_defaults_to_all_on_https_and_none_on_plain_http() {
+        let config = HeadersConfig::default();
+        assert_eq!(config.required_checks(true).unwrap(), all());
+        assert!(config.required_checks(false).unwrap().is_empty());
+    }
+
+    #[test]
+    fn explicit_required_is_enforced_on_both_schemes_and_empty_means_none() {
+        let config = HeadersConfig {
+            required: Some("csp,nosniff".to_string()),
+            ..HeadersConfig::default()
+        };
+        assert_eq!(
+            config.required_checks(false).unwrap(),
+            vec![Check::Csp, Check::Nosniff]
+        );
+        assert_eq!(
+            config.required_checks(true).unwrap(),
+            vec![Check::Csp, Check::Nosniff]
+        );
+        let empty = HeadersConfig {
+            required: Some(String::new()),
+            ..HeadersConfig::default()
+        };
+        assert!(empty.required_checks(true).unwrap().is_empty());
+        assert!(empty.validate_required().is_ok());
+    }
+
+    #[test]
+    fn bogus_explicit_required_is_rejected_by_prepare() {
+        let config = HeadersConfig {
+            required: Some("bogus".to_string()),
+            ..HeadersConfig::default()
+        };
+        assert!(config.validate_required().is_err());
     }
 
     #[test]

@@ -893,6 +893,73 @@ async fn telemetry_reads_running_ct_stopped_ct_and_qemu_without_disk() {
 }
 
 #[tokio::test]
+async fn telemetry_reports_qemu_unavailable_memory_and_disk_honestly() {
+    let qemu_no_balloon = json!({
+        "status": "running", "uptime": 60,
+        "cpu": 0.0, "mem": 8_698_253_312_u64, "maxmem": 8_657_043_456_u64,
+        "disk": 0_u64, "maxdisk": 68_719_476_736_u64,
+        "balloon": null, "freemem": null,
+    });
+    let (url, _seen) = fake_proxmox_node(qemu_no_balloon, json!({}), Answer::Json).await;
+    let snap = source(url)
+        .read_guest("pve1", GuestKind::Vm, 100)
+        .await
+        .unwrap();
+    assert_eq!(snap.cpu_pct, Some(0.0));
+    assert_eq!(snap.mem_used_bytes, None);
+    assert_eq!(snap.mem_total_bytes, Some(8_657_043_456));
+    assert!(snap
+        .mem_unavailable
+        .as_deref()
+        .unwrap()
+        .contains("ballooning"));
+    assert!(snap
+        .mem_unavailable
+        .as_deref()
+        .unwrap()
+        .contains("node_exporter"));
+    assert_eq!(snap.disk_used_bytes, None);
+    assert_eq!(snap.disk_total_bytes, None);
+    assert!(snap.disk_unavailable.as_deref().unwrap().contains("QEMU"));
+    assert!(snap
+        .disk_unavailable
+        .as_deref()
+        .unwrap()
+        .contains("node_exporter"));
+
+    let qemu_with_freemem = json!({
+        "status": "running", "uptime": 60,
+        "cpu": 0.1, "mem": 6_442_450_944_u64, "maxmem": 8_589_934_592_u64,
+        "disk": 0_u64, "maxdisk": 68_719_476_736_u64,
+        "balloon": 4_294_967_296_u64, "freemem": 2_147_483_648_u64,
+    });
+    let (url, _seen) = fake_proxmox_node(qemu_with_freemem, json!({}), Answer::Json).await;
+    let snap = source(url)
+        .read_guest("pve1", GuestKind::Vm, 100)
+        .await
+        .unwrap();
+    assert_eq!(snap.mem_used_bytes, Some(6_442_450_944));
+    assert_eq!(snap.mem_total_bytes, Some(8_589_934_592));
+    assert_eq!(snap.mem_unavailable, None);
+    assert!(snap.disk_unavailable.as_deref().unwrap().contains("QEMU"));
+
+    let lxc = json!({
+        "status": "running", "uptime": 120,
+        "cpu": 0.25, "mem": 1_073_741_824_u64, "maxmem": 4_294_967_296_u64,
+        "disk": 2_147_483_648_u64, "maxdisk": 8_589_934_592_u64,
+    });
+    let (url, _seen) = fake_proxmox_node(lxc, json!({}), Answer::Json).await;
+    let snap = source(url)
+        .read_guest("pve1", GuestKind::Ct, 101)
+        .await
+        .unwrap();
+    assert_eq!(snap.mem_unavailable, None);
+    assert_eq!(snap.disk_unavailable, None);
+    assert_eq!(snap.mem_used_bytes, Some(1_073_741_824));
+    assert_eq!(snap.disk_total_bytes, Some(8_589_934_592));
+}
+
+#[tokio::test]
 async fn telemetry_reads_node_status() {
     let node_status = json!({
         "cpu": 0.125,

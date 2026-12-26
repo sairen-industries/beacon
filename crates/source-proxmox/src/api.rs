@@ -72,6 +72,12 @@ pub(crate) struct GuestStatus {
     /// Total disk size, in bytes.
     #[serde(default)]
     pub maxdisk: Option<u64>,
+    /// Balloon target in bytes; absent or zero when ballooning is disabled.
+    #[serde(default)]
+    pub balloon: Option<u64>,
+    /// Guest-reported free memory in bytes, when available.
+    #[serde(default)]
+    pub freemem: Option<u64>,
 }
 
 /// Memory figures from `GET /nodes/{node}/status`.

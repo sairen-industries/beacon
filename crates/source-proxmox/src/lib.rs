@@ -247,17 +247,54 @@ impl ProxmoxTelemetry for ProxmoxSource {
                 .cpu
                 .filter(|c| c.is_finite())
                 .map(|c| (c * 100.0).clamp(0.0, 100.0));
-            let disk_total_bytes = status.maxdisk.filter(|&d| d > 0);
-            let disk_used_bytes = disk_total_bytes.and(status.disk);
+            let mut disk_total_bytes = status.maxdisk.filter(|&d| d > 0);
+            let mut disk_used_bytes = disk_total_bytes.and(status.disk);
+            let mut mem_used_bytes = status.mem;
+            let mut mem_total_bytes = status.maxmem;
+            let mut mem_unavailable = None;
+            let mut disk_unavailable = None;
+            if kind == GuestKind::Vm && running {
+                if status.maxdisk.unwrap_or(0) == 0 || status.disk.unwrap_or(0) == 0 {
+                    disk_used_bytes = None;
+                    disk_total_bytes = None;
+                    disk_unavailable = Some(
+                        "proxmox does not report filesystem usage for QEMU VMs; install node_exporter for disk metrics"
+                            .to_string(),
+                    );
+                }
+                if let (Some(free), Some(total)) = (status.freemem, status.maxmem) {
+                    if total > 0 {
+                        mem_used_bytes = Some(total.saturating_sub(free.min(total)));
+                        mem_total_bytes = Some(total);
+                    }
+                } else if status.balloon.unwrap_or(0) == 0
+                    || status
+                        .mem
+                        .zip(status.maxmem)
+                        .is_some_and(|(m, max)| max > 0 && m >= max)
+                {
+                    mem_used_bytes = None;
+                    mem_total_bytes = status.maxmem;
+                    mem_unavailable = Some(
+                        "proxmox does not report guest memory usage for QEMU VMs without ballooning/guest memory stats; install node_exporter for RAM metrics"
+                            .to_string(),
+                    );
+                } else {
+                    mem_used_bytes = status.mem;
+                    mem_total_bytes = status.maxmem;
+                }
+            }
             Ok(ProxmoxSnapshot {
                 at: Utc::now(),
                 took: began.elapsed(),
                 running,
                 cpu_pct,
-                mem_used_bytes: status.mem,
-                mem_total_bytes: status.maxmem,
+                mem_used_bytes,
+                mem_total_bytes,
                 disk_used_bytes,
                 disk_total_bytes,
+                mem_unavailable,
+                disk_unavailable,
                 label,
             })
         })
@@ -284,6 +321,8 @@ impl ProxmoxTelemetry for ProxmoxSource {
                 mem_total_bytes: status.memory.as_ref().map(|m| m.total),
                 disk_used_bytes: status.rootfs.as_ref().map(|r| r.used),
                 disk_total_bytes: status.rootfs.as_ref().map(|r| r.total),
+                mem_unavailable: None,
+                disk_unavailable: None,
                 label: node.to_string(),
             })
         })

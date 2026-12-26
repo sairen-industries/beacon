@@ -277,6 +277,9 @@ impl Metric for MemoryMetric {
             if !snapshot.running {
                 return skipped("guest is stopped");
             }
+            if let Some(reason) = snapshot.mem_unavailable {
+                return skipped(&reason);
+            }
             let (Some(used), Some(total)) = (snapshot.mem_used_bytes, snapshot.mem_total_bytes)
             else {
                 return unmeasured(format!(

@@ -62,7 +62,7 @@ use tokio::sync::mpsc::{self, error::TrySendError};
 use tokio::task::JoinHandle;
 use tokio::time::MissedTickBehavior;
 use tokio_util::sync::CancellationToken;
-use tracing::{error, info, warn};
+use tracing::{debug, error, info, warn};
 
 use crate::domain::{AnalystStatus, ProbeResult, TargetId};
 use crate::exclusion::{Admit, ExclusionWindow, SETTLE};
@@ -481,7 +481,7 @@ async fn reconfigure_runners(
                 ref analyst_id,
                 ref missing,
             } => {
-                info!(
+                debug!(
                     target = %target,
                     plugin = %plugin_id,
                     analyst = %analyst_id,

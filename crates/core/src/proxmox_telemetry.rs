@@ -32,6 +32,13 @@ pub struct ProxmoxSnapshot {
     pub disk_used_bytes: Option<u64>,
     /// Total disk size, in bytes.
     pub disk_total_bytes: Option<u64>,
+    /// Set when Proxmox cannot honestly report guest memory usage (e.g. a QEMU VM
+    /// with ballooning disabled and no `freemem`), so `memory` emits `Skipped`
+    /// instead of `Unmeasured` or a false 100% Degraded warning.
+    pub mem_unavailable: Option<String>,
+    /// Set when Proxmox cannot honestly report guest filesystem usage (e.g. a QEMU
+    /// VM where `/status/current` reports `disk = 0`), so `disk_space` emits `Skipped`.
+    pub disk_unavailable: Option<String>,
     /// Human-readable label ("CT 105", "VM 100", or the node name).
     pub label: String,
 }

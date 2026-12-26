@@ -56,7 +56,7 @@ RUN mkdir -p /var/lib/beacon /etc/beacon
 # Runtime stage: distroless, non-root, no shell.
 FROM gcr.io/distroless/cc-debian12:nonroot
 ARG BEACON_COMMIT
-ARG BEACON_VERSION=0.2.0
+ARG BEACON_VERSION=0.2.1
 LABEL org.opencontainers.image.source="https://github.com/sairen-industries/beacon" \
       org.opencontainers.image.description="Self-hosted monitor for websites, servers and scheduled jobs" \
       org.opencontainers.image.licenses="Apache-2.0" \

@@ -1621,6 +1621,19 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
     }
     return jsonResponse({ found: false, url: null, platform: null, has_services: false });
   }
+  if (path === "/api/targets/probe-url" && method === "POST") {
+    const body = JSON.parse(String(init?.body ?? "{}")) as { url?: string };
+    const raw = (body.url ?? "").trim();
+    if (/^http:\/\/media\.example\.com\/?$/i.test(raw)) {
+      return jsonResponse({
+        status: 301,
+        redirected: true,
+        location: "https://media.example.com/",
+        scheme_upgrade: true,
+      });
+    }
+    return jsonResponse({ status: 200, redirected: false, location: null, scheme_upgrade: false });
+  }
   if (path === "/api/plugins") {
     return jsonResponse(PLUGINS);
   }

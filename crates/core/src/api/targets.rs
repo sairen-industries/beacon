@@ -64,6 +64,27 @@ pub struct ExporterProbeResponse {
     pub has_services: bool,
 }
 
+/// Request body for `POST /api/targets/probe-url`: a website URL to inspect
+/// for a redirect without following it.
+#[derive(Debug, Deserialize)]
+pub struct UrlProbeRequest {
+    pub url: String,
+}
+
+/// What `POST /api/targets/probe-url` found on the first hop.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct UrlProbeResponse {
+    /// HTTP status code returned by the first hop, if reachable.
+    pub status: Option<u16>,
+    /// True when the first hop returned a 3xx redirect with a valid http(s) Location.
+    pub redirected: bool,
+    /// Resolved redirect target URL (credentials redacted), when `redirected` is true.
+    pub location: Option<String>,
+    /// True when redirecting from `http://` to `https://`.
+    pub scheme_upgrade: bool,
+}
+
 /// Fixed exporter ports probed by the endpoint.
 const NODE_EXPORTER_PORT: u16 = 9100;
 const WINDOWS_EXPORTER_PORT: u16 = 9182;
@@ -232,6 +253,94 @@ pub async fn probe_exporter(
     Ok(Json(
         probe_exporter_on_ports(&host_for_url, NODE_EXPORTER_PORT, WINDOWS_EXPORTER_PORT).await,
     ))
+}
+
+/// Validate a website URL for `POST /api/targets/probe-url`.
+fn validate_probe_url(raw: &str) -> Result<url::Url, String> {
+    if raw.chars().any(char::is_control) {
+        return Err("url must not contain control characters".into());
+    }
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("url must not be empty".into());
+    }
+    let parsed = url::Url::parse(trimmed).map_err(|e| format!("invalid url: {e}"))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err("url must use http:// or https://".into());
+    }
+    if parsed.host_str().is_none() {
+        return Err("url must include a host".into());
+    }
+    Ok(parsed)
+}
+
+/// Strip only userinfo from a URL, keeping path, query and fragment intact.
+fn strip_userinfo(url: &url::Url) -> String {
+    let mut clean = url.clone();
+    if clean.set_username("").is_err() || clean.set_password(None).is_err() {
+        return format!("{}://{}", url.scheme(), url.host_str().unwrap_or("unknown"));
+    }
+    clean.to_string()
+}
+
+/// Probe one URL without following redirects or reading its body.
+pub async fn probe_url_once(base_url: &url::Url) -> UrlProbeResponse {
+    let empty = UrlProbeResponse {
+        status: None,
+        redirected: false,
+        location: None,
+        scheme_upgrade: false,
+    };
+    let client = match reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(std::time::Duration::from_millis(1500))
+        .timeout(std::time::Duration::from_millis(3000))
+        .build()
+    {
+        Ok(client) => client,
+        Err(_) => return empty,
+    };
+    let response = match client.get(base_url.clone()).send().await {
+        Ok(response) => response,
+        Err(_) => return empty,
+    };
+    let status = response.status().as_u16();
+    let location_header = response
+        .headers()
+        .get(reqwest::header::LOCATION)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    drop(response);
+    let mut out = UrlProbeResponse {
+        status: Some(status),
+        redirected: false,
+        location: None,
+        scheme_upgrade: false,
+    };
+    if matches!(status, 301 | 302 | 303 | 307 | 308) {
+        if let Some(loc) = location_header {
+            if let Ok(resolved) = base_url.join(&loc) {
+                if matches!(resolved.scheme(), "http" | "https") {
+                    out.redirected = true;
+                    out.scheme_upgrade =
+                        base_url.scheme() == "http" && resolved.scheme() == "https";
+                    out.location = Some(strip_userinfo(&resolved));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Probe a website URL for a first-hop redirect without following it.
+///
+/// Invalid URLs are a `400`; transport errors are a `200` with `status: null`.
+pub async fn probe_url(
+    Json(request): Json<UrlProbeRequest>,
+) -> Result<Json<UrlProbeResponse>, (StatusCode, String)> {
+    let url =
+        validate_probe_url(&request.url).map_err(|message| (StatusCode::BAD_REQUEST, message))?;
+    Ok(Json(probe_url_once(&url).await))
 }
 
 /// `[target.scope]` as the API shows and takes it: the five keys the

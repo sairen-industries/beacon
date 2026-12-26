@@ -296,13 +296,15 @@ as "Strict-Transport-Security", `csp` as "Content-Security-Policy",
 - `interval` -- default `"1h"`.
 - `required` -- the checks that count towards the score and the verdict, as
   one comma-separated string of the short names in the Check column, such
-  as `"hsts,csp,nosniff"`. Default: all six. An unknown name fails the
-  target, with an error listing the valid names. The form's help lists
-  each name with its header, such as `hsts (Strict-Transport-Security)`.
-  For internal plain-HTTP services that do not send public web security
-  headers (such as homelab apps behind a LAN), set `required = ""` or
-  list only the headers you expect so `headers` does not hold the target
-  in `degraded`.
+  as `"hsts,csp,nosniff"`. Default: all six on HTTPS responses; none
+  (advisory-only, `score = 100`, `Outcome::Up`) on plain-HTTP responses
+  unless explicitly set. An explicit value is enforced on both schemes,
+  and `required = ""` means none required. An unknown name fails the target,
+  with an error listing the valid names. The form's help lists each name
+  with its header, such as `hsts (Strict-Transport-Security)`. For internal
+  plain-HTTP services that do not send public web security headers (such as
+  homelab apps behind a LAN), the default is already advisory-only; set
+  `required` only when you want specific headers enforced.
 - `down_below` -- a score (0-100) below which the target is Down. Unset by
   default.
 

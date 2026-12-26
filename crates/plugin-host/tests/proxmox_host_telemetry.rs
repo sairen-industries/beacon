@@ -73,6 +73,8 @@ fn snapshot(running: bool, cpu_pct: Option<f64>) -> ProxmoxSnapshot {
         mem_total_bytes: Some(4 * 1024 * 1024 * 1024),
         disk_used_bytes: Some(90 * 1024 * 1024 * 1024),
         disk_total_bytes: Some(100 * 1024 * 1024 * 1024),
+        mem_unavailable: None,
+        disk_unavailable: None,
         label: "CT 101".into(),
     }
 }
@@ -244,6 +246,75 @@ async fn qemu_without_disk_stats_is_skipped_on_disk_space() {
         }
     );
     assert!(m.samples.is_empty());
+}
+
+#[tokio::test]
+async fn qemu_unavailable_memory_and_disk_are_skipped_with_reasons() {
+    let mut snap = snapshot(true, Some(0.0));
+    snap.mem_used_bytes = None;
+    snap.mem_total_bytes = Some(8_657_043_456);
+    snap.mem_unavailable = Some(
+        "proxmox does not report guest memory usage for QEMU VMs without ballooning/guest memory stats; install node_exporter for RAM metrics"
+            .into(),
+    );
+    snap.disk_used_bytes = None;
+    snap.disk_total_bytes = None;
+    snap.disk_unavailable = Some(
+        "proxmox does not report filesystem usage for QEMU VMs; install node_exporter for disk metrics"
+            .into(),
+    );
+    let fake = FakeProxmox::new(Ok(snap));
+    let plugin = HostPlugin::with_proxmox(Some(fake));
+    let target = target_with_scope("vm", guest_scope(), true);
+
+    let cpu = metric_by_id(&plugin, "cpu").probe(&target).await;
+    assert_eq!(cpu.outcome, Outcome::Up { status: 0 });
+
+    let memory = metric_by_id(&plugin, "memory").probe(&target).await;
+    assert_eq!(
+        memory.outcome,
+        Outcome::Skipped {
+            reason: "proxmox does not report guest memory usage for QEMU VMs without ballooning/guest memory stats; install node_exporter for RAM metrics".into()
+        }
+    );
+    assert!(memory.samples.is_empty());
+
+    let disk = metric_by_id(&plugin, "disk_space").probe(&target).await;
+    assert_eq!(
+        disk.outcome,
+        Outcome::Skipped {
+            reason: "proxmox does not report filesystem usage for QEMU VMs; install node_exporter for disk metrics".into()
+        }
+    );
+    assert!(disk.samples.is_empty());
+}
+
+#[tokio::test]
+async fn qemu_freemem_backed_memory_is_up_and_disk_is_skipped() {
+    let mut snap = snapshot(true, Some(0.1));
+    snap.mem_used_bytes = Some((6.0 * GIB) as u64);
+    snap.mem_total_bytes = Some((8.0 * GIB) as u64);
+    snap.disk_used_bytes = None;
+    snap.disk_total_bytes = None;
+    snap.disk_unavailable = Some(
+        "proxmox does not report filesystem usage for QEMU VMs; install node_exporter for disk metrics"
+            .into(),
+    );
+    let fake = FakeProxmox::new(Ok(snap));
+    let plugin = HostPlugin::with_proxmox(Some(fake));
+    let target = target_with_scope("vm", guest_scope(), true);
+
+    let memory = metric_by_id(&plugin, "memory").probe(&target).await;
+    assert_eq!(memory.outcome, Outcome::Up { status: 0 });
+    assert_eq!(memory.samples.len(), 2);
+    assert_eq!(memory.samples[0].0, "used_pct");
+    assert!((memory.samples[0].1 - 75.0).abs() < 1e-9);
+    assert_eq!(memory.samples[1].0, "available_bytes");
+    assert_eq!(memory.samples[1].1, 2.0 * GIB);
+
+    let disk = metric_by_id(&plugin, "disk_space").probe(&target).await;
+    assert!(matches!(disk.outcome, Outcome::Skipped { .. }));
+    assert!(disk.samples.is_empty());
 }
 
 #[tokio::test]

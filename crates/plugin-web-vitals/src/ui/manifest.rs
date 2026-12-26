@@ -100,13 +100,14 @@ pub fn manifest() -> UiManifest {
                 kind: FieldKind::Text,
                 help: Some(format!(
                     "Comma-separated checks that count towards the score; a failing one is \
-                     Degraded. Default all six: {}.",
+                     Degraded. Defaults to all six on HTTPS ({}), and none (advisory-only) \
+                     on plain HTTP unless set.",
                     Check::ALL
                         .map(|c| format!("{} ({})", c.name(), c.label()))
                         .join(", ")
                 )),
                 metric_id: "headers".to_string(),
-                default: Some(Check::ALL.map(Check::name).join(", ")),
+                default: None,
             },
             SettingsField {
                 key: "down_below".to_string(),
@@ -369,7 +370,11 @@ mod tests {
                 ("perf", "ttfb_budget") => opt_duration(perf.ttfb_budget),
                 ("perf", "ttfb_down") => opt_duration(perf.ttfb_down),
                 ("perf", "follow_redirects") => Some(perf.follow_redirects.to_string()),
-                ("headers", "required") => list(&headers.required),
+                ("headers", "required") => headers
+                    .required
+                    .as_deref()
+                    .map(|r| phrases(r).join(", "))
+                    .filter(|s| !s.is_empty()),
                 ("headers", "down_below") => headers.down_below.map(|n| n.to_string()),
                 ("dns", "expected_addresses") => list(&dns.expected_addresses),
                 ("dns", "degraded_above") => opt_duration(dns.degraded_above),
@@ -399,9 +404,6 @@ mod tests {
             default("domain_expiry", "interval").as_deref(),
             Some("1day")
         );
-        assert_eq!(
-            default("headers", "required").as_deref(),
-            Some("hsts, csp, nosniff, referrer_policy, frame_options, secure_cookies")
-        );
+        assert_eq!(default("headers", "required"), None);
     }
 }

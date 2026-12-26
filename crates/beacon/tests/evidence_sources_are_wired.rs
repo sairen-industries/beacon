@@ -97,6 +97,13 @@ timeout = "3s"
 }
 
 #[test]
+fn empty_proxmox_token_with_no_section_warns_nothing() {
+    let (sources, warnings) = evidence_sources(&BTreeMap::new(), Some(""), &[], None);
+    assert!(sources.changes.is_empty() && sources.facts.is_empty());
+    assert!(warnings.is_empty(), "{warnings:?}");
+}
+
+#[test]
 fn proxmox_without_a_token_warns_and_registers_nothing() {
     let section = config(
         r#"

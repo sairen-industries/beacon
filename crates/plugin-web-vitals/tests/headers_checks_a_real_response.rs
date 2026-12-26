@@ -13,10 +13,37 @@ use beacon_plugin_web_vitals::metrics::perf::PerfMetric;
 use beacon_plugin_web_vitals::test_server::{ok, TestServer};
 
 #[tokio::test]
+async fn plain_http_without_explicit_required_is_advisory_up() {
+    let s = TestServer::start(|_| ok(&["X-Content-Type-Options: nosniff"], "x")).await;
+    let mut t = beacon_core::testing::sample_target();
+    t.address = beacon_core::domain::Address::Url(s.url("/"));
+    let m = HeadersMetric::new(Arc::new(Fetcher::default()))
+        .probe(&t)
+        .await;
+    assert_eq!(m.outcome, Outcome::Up { status: 0 });
+    let sample = |n: &str| m.samples.iter().find(|(k, _)| k == n).map(|(_, v)| *v);
+    assert_eq!(sample("score"), Some(100.0));
+    assert_eq!(sample("nosniff"), Some(1.0));
+    assert_eq!(sample("csp"), Some(0.0));
+    assert_eq!(sample("hsts"), None, "not applicable on plain http");
+}
+
+#[tokio::test]
 async fn a_missing_required_header_is_degraded_and_named_in_the_samples() {
     let s = TestServer::start(|_| ok(&["X-Content-Type-Options: nosniff"], "x")).await;
     let mut t = beacon_core::testing::sample_target();
     t.address = beacon_core::domain::Address::Url(s.url("/"));
+    t.settings.insert(
+        "web-vitals".to_string(),
+        std::collections::BTreeMap::from([(
+            "headers".to_string(),
+            toml::Value::try_from(std::collections::BTreeMap::from([(
+                "required".to_string(),
+                "nosniff,csp".to_string(),
+            )]))
+            .unwrap(),
+        )]),
+    );
     let m = HeadersMetric::new(Arc::new(Fetcher::default()))
         .probe(&t)
         .await;

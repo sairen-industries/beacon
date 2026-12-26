@@ -482,6 +482,9 @@ impl DiskSpaceMetric {
         if !snapshot.running {
             return (skipped("guest is stopped"), None);
         }
+        if let Some(reason) = snapshot.disk_unavailable {
+            return (skipped(&reason), None);
+        }
         let Some(total) = snapshot.disk_total_bytes.filter(|&t| t > 0) else {
             return (
                 skipped("proxmox reported no disk size for this guest"),

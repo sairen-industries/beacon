@@ -150,7 +150,7 @@ monitors, TVs and Raspberry Pi kiosks — zero vertical scrolling on desktop
   on `/api/status`, `/api/incidents`, `/api/timeline`, `/api/uptime`,
   `/api/silences`, `/api/targets/{id}/series`, and `/api/targets/{id}/uptime`,
   and returns `401` on `/api/settings`, `/api/targets/{id}/config`,
-  `/api/targets/probe-exporter`, `/metrics`, and every write endpoint. Like
+  `/api/targets/probe-exporter`, `/api/targets/probe-url`, `/metrics`, and every write endpoint. Like
   `BEACON_METRICS_TOKEN`, it does not allow binding non-loopback without
   `BEACON_API_TOKEN`, and an empty value counts as unset.
 
@@ -643,10 +643,18 @@ can be read is not checked on save: the notes under the two fields say
 what each needs.
 
 The URL field shows the URL with any credentials, query and fragment
-hidden, and a note says so when anything was hidden. When a plain `http://`
-URL is entered, an inline hint under `web-vitals / headers` notes that
-plain-HTTP services typically lack CSP/X-Frame-Options/Referrer-Policy headers
-so you can adjust required headers if you do not want ongoing degraded warnings.
+hidden, and a note says so when anything was hidden. Moving focus off the
+URL field (or clicking **Check URL**) probes the first HTTP hop via
+`POST /api/targets/probe-url` without following redirects; if the server
+answers with a `301`/`302`/`303`/`307`/`308` redirect, an inline callout
+shows the destination and lets you explicitly choose **Use `<location>`**
+(updates the URL field), **Follow redirects instead** (sets `follow_redirects`
+to `5` on `web-vitals / uptime` and `web-vitals / perf` while keeping the
+original URL), or **Keep as-is** (dismisses the callout without changing
+anything). Ignoring the callout and clicking Save never silently modifies
+your URL or settings. When a plain `http://` URL is entered, an inline hint
+under `web-vitals / headers` notes that TLS checks are skipped and security
+headers are advisory-only unless you explicitly require headers below.
 The URL is sent only
 if you change its text to something other than blank, so saving an edit, a
 rename included, keeps the configured URL and its credentials. That holds

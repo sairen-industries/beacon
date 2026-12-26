@@ -1246,6 +1246,53 @@ button:hover:not(:disabled) {
   overflow-wrap: anywhere;
 }
 
+/* Website URL redirect discovery (targets.ts): action row under the URL field,
+   an inline approval callout when a 3xx redirect is found, and a live status
+   note after the operator confirms an action. */
+.url-action-row {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.url-probe-status {
+  margin: var(--space-1) 0 var(--space-2);
+  color: var(--up);
+  font-size: var(--text-sm);
+}
+
+.url-redirect-notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--degraded);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--fg);
+  font-size: var(--text-sm);
+}
+
+.url-redirect-message {
+  margin: 0;
+  color: var(--fg);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.url-redirect-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.url-redirect-actions .btn {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 /* A field's error, under the field. */
 .field-error {
   margin: 0;

@@ -57,11 +57,18 @@ or `node` scope. `exporter`, `disk_io`, `service` and `traffic` remain
 exporter-only.
 
 **Honest semantics:** a stopped guest (`running == false`) emits `Skipped`
-(`guest is stopped`) rather than fake `0%` figures; a QEMU VM with no disk
-stats (`maxdisk == 0`) emits `Skipped` on `disk_space`; a Proxmox API error
-emits `Unmeasured` with the reason. One cached GET per node/guest is shared
-for 10 seconds across `cpu`, `memory` and `disk_space`, so a tick never asks
-Proxmox three times.
+(`guest is stopped`) rather than fake `0%` figures. For a running QEMU VM,
+Proxmox `/status/current` reports `disk = 0` alongside the configured virtual
+disk size (`maxdisk`), so `disk_space` emits `Skipped` with a reason naming
+QEMU and `node_exporter` instead of a fake `0% used`. QEMU memory is reported
+from `freemem` when Proxmox supplies guest memory stats (`mem_used =
+maxmem - freemem`); when ballooning is disabled (`balloon` absent or `0`) or
+`mem >= maxmem` without `freemem`, `memory` emits `Skipped` with a reason
+naming ballooning and `node_exporter` instead of clamping host QEMU RSS to a
+false `100%` Degraded warning. LXC guests and Proxmox nodes keep their exact
+existing behavior. A Proxmox API error emits `Unmeasured` with the reason.
+One cached GET per node/guest is shared for 10 seconds across `cpu`, `memory`
+and `disk_space`, so a tick never asks Proxmox three times.
 
 ## Installing an exporter
 
@@ -334,7 +341,8 @@ behavior](alerting.md)"), never a customer outage alert.
 | `traffic`'s counter is not in its scrape | Unmeasured: `no http_requests_total in the scrape: set traffic's counter` | set `counter` (and `status_label`) to what the app serves |
 | BEACON could not build its HTTP client | Unmeasured, with the error | BEACON's own fault; see its logs |
 | Proxmox guest is stopped (`cpu`, `memory`, `disk_space`) | Skipped: `guest is stopped` | nothing: availability probes report the outage |
-| Proxmox QEMU VM reports no disk size (`disk_space`) | Skipped: `proxmox reported no disk size for this guest` | nothing: enable the guest agent for disk stats if you want them |
+| Proxmox QEMU VM reports no disk usage (`disk == 0` or `maxdisk == 0`, `disk_space`) | Skipped: `proxmox does not report filesystem usage for QEMU VMs; install node_exporter for disk metrics` | install `node_exporter` on the guest for disk metrics |
+| Proxmox QEMU VM reports no guest memory usage (`balloon` absent/`0` or `mem >= maxmem` without `freemem`, `memory`) | Skipped: `proxmox does not report guest memory usage for QEMU VMs without ballooning/guest memory stats; install node_exporter for RAM metrics` | enable ballooning/guest memory stats or install `node_exporter` on the guest for RAM metrics |
 | Proxmox API unreachable or refused (`cpu`, `memory`, `disk_space`) | Unmeasured with the Proxmox reason | check `[evidence.proxmox]`, `BEACON_PROXMOX_TOKEN` and `ca_file` |
 
 **macOS has no disk busy time.** node_exporter on macOS serves no

@@ -3,6 +3,35 @@
 All notable changes to BEACON are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-26
+
+### Fixed
+
+- **Honest zero-agent Proxmox QEMU VM telemetry:** running QEMU VMs where
+  Proxmox reports `disk == 0` now emit `Skipped` on `disk_space` instead of a
+  fake `0% used`; QEMU VMs without ballooning/guest memory stats (`balloon`
+  absent or `0`, or `mem >= maxmem` without `freemem`) emit `Skipped` on
+  `memory` instead of a false `100%` Degraded warning. QEMU RAM is reported
+  from `freemem` when available; LXC guests and nodes are unchanged.
+- **Plain `http://` targets are advisory-only on security headers by default:**
+  `web-vitals.headers.required` now defaults to all six checks on HTTPS and
+  none on plain HTTP (`score = 100`, `Outcome::Up`), while explicit `required`
+  values are enforced on both schemes.
+- **Setup-time redirect discovery (`POST /api/targets/probe-url` & target form):**
+  probing a Website URL on blur (or via **Check URL**) detects first-hop
+  `301`/`302`/`303`/`307`/`308` redirects without following them, resolves
+  relative `Location` targets, redacts credentials, and displays an inline
+  approval callout letting you choose **Use `<location>`**, **Follow redirects
+  instead** (`follow_redirects = 5`), or **Keep as-is** — never mutating
+  silently.
+- **Cleaner Compose setup and startup logs:** `docker-compose.example.yml`
+  passes optional `BEACON_METRICS_TOKEN`, `BEACON_DISPLAY_TOKEN` and
+  `BEACON_PROXMOX_TOKEN` through from `.env` via `${VAR:-}` and includes a
+  commented unprivileged-LXC `net.ipv4.ping_group_range` hint; repetitive
+  `analyst not applicable` startup lines are now `DEBUG`.
+- **Docs:** clarified `sudo` is optional for root users when running
+  `chown -R 65532:65532 ./config`.
+
 ## [0.2.0] - 2026-12-25
 
 - **Obsidian Pitwall always-on display (`#/display`, alias `#/wall`):** zero-config
